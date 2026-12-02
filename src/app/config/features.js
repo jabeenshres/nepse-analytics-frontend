@@ -10,7 +10,7 @@ export const FEATURES = [
   { key: "top_stocks", label: "Top Stocks", path: "/TopStocks", icon: "TrendingUp", section: "main" },
   { key: "indices", label: "NEPSE Indices", path: "/Indices", icon: "Globe", section: "main" },
   { key: "screener", label: "Screener", path: "/Screener", icon: "Filter", section: "main" },
-  { key: "broker_holdings", label: "Broker Holdings", path: "/BrokerHoldings", icon: "Broker", section: "main" },
+  { key: "broker_holdings", label: "Broker Analytics", path: "/BrokerHoldings", icon: "Broker", section: "main" },
   { key: "floorsheet", label: "Floorsheet", path: "/Floorsheet", icon: "List", section: "main" },
   { key: "about", label: "About", path: "/About", icon: "Info", section: "main" },
   { key: "download", label: "Download Data", path: "/Download", icon: "Download", section: "admin" },
