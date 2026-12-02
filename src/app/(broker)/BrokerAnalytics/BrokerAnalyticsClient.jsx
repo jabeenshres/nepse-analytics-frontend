@@ -8,6 +8,7 @@ import {
   FiInfo,
   FiLink,
   FiRefreshCw,
+  FiSearch,
   FiTrendingDown,
   FiTrendingUp,
 } from "react-icons/fi";
@@ -69,6 +70,7 @@ export default function BrokerAnalyticsClient({
   const [endDate, setEndDate] = useState(initialEndDate);
   const [activeList, setActiveList] = useState("buys");
   const [copied, setCopied] = useState(false);
+  const [brokerQuery, setBrokerQuery] = useState("");
 
   const [activeBroker, setActiveBroker] = useState(initialBroker);
   const [detailData, setDetailData] = useState(detail);
@@ -221,6 +223,11 @@ export default function BrokerAnalyticsClient({
     : "";
 
   const brokers = leaderboard?.brokers || [];
+  const filteredBrokers = brokerQuery.trim()
+    ? brokers.filter((row) =>
+        String(row.broker).includes(brokerQuery.trim())
+      )
+    : brokers;
   const summary = detail?.summary;
   const listRows =
     activeList === "buys"
@@ -319,25 +326,38 @@ export default function BrokerAnalyticsClient({
       <div
         className={
           isPending
-            ? "grid lg:grid-cols-5 gap-6 opacity-60"
-            : "grid lg:grid-cols-5 gap-6"
+            ? "grid lg:grid-cols-5 gap-4 items-start opacity-60"
+            : "grid lg:grid-cols-5 gap-4 items-start"
         }
       >
         {/* Leaderboard */}
-        <div className="card p-0 overflow-hidden lg:col-span-3">
-          <div className="px-5 pt-5 pb-3 flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-lg font-semibold">Broker leaderboard</h2>
-              <p className="text-xs text-[var(--foreground-muted)]">
-                {leaderboard?.count ?? 0} brokers active
-              </p>
+        <div className="card p-0 overflow-hidden lg:col-span-3 flex flex-col max-h-[70vh] lg:max-h-[calc(100vh-11rem)] lg:sticky lg:top-4">
+          <div className="px-4 pt-3 pb-2 border-b border-[var(--border-color-light)] space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-semibold">Broker leaderboard</h2>
+                <p className="text-[11px] text-[var(--foreground-muted)]">
+                  {filteredBrokers.length}/{leaderboard?.count ?? 0} brokers
+                </p>
+              </div>
+              <span className="text-[11px] text-[var(--foreground-muted)]">
+                Click a broker
+              </span>
             </div>
-            <span className="text-xs text-[var(--foreground-muted)]">
-              Click a broker
-            </span>
+
+            <div className="relative">
+              <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--foreground-muted)]" />
+              <input
+                value={brokerQuery}
+                onChange={(event) => setBrokerQuery(event.target.value)}
+                placeholder="Search broker number…"
+                className="input-field pl-9 py-1.5 text-sm"
+                inputMode="numeric"
+              />
+            </div>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="overflow-auto flex-1">
             <table className="table-modern">
               <thead>
                 <tr>
@@ -351,7 +371,7 @@ export default function BrokerAnalyticsClient({
                 </tr>
               </thead>
               <tbody>
-                {brokers.map((row) => {
+                {filteredBrokers.map((row) => {
                   const active = row.broker === activeBroker;
                   return (
                     <tr
@@ -411,9 +431,11 @@ export default function BrokerAnalyticsClient({
             </table>
           </div>
 
-          {brokers.length === 0 && !error && (
+          {filteredBrokers.length === 0 && !error && (
             <p className="px-6 py-8 text-center text-[var(--foreground-muted)]">
-              No broker activity in this range.
+              {brokers.length === 0
+                ? "No broker activity in this range."
+                : `No broker matches “${brokerQuery}”.`}
             </p>
           )}
         </div>
