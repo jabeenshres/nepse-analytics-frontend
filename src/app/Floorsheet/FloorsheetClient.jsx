@@ -12,6 +12,7 @@ import {
 import SymbolCombobox from "@/components/SymbolPicker/SymbolCombobox";
 import DatePresets from "@/components/DatePresets/DatePresets";
 import Pagination from "@/components/Pagination/pagination";
+import StatStrip from "@/components/StatStrip/StatStrip";
 
 const RECENT_KEY = "nepse.floorsheet.recent";
 
@@ -198,14 +199,14 @@ export default function FloorsheetClient({
     : 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex items-start justify-between flex-wrap gap-4">
         <div>
-          <h1 className="text-3xl font-bold mb-1 flex items-center gap-2">
-            <FiBarChart2 className="w-7 h-7" />
+          <h1 className="text-2xl font-bold flex items-center gap-2">
+            <FiBarChart2 className="w-6 h-6" />
             Floorsheet
           </h1>
-          <p className="text-[var(--foreground-muted)]">
+          <p className="text-sm text-[var(--foreground-muted)]">
             Day-wise NEPSE transactions for a stock
           </p>
         </div>
@@ -266,26 +267,23 @@ export default function FloorsheetClient({
           onStartChange={setStartDate}
           onEndChange={setEndDate}
           onApplyCustom={applyCustom}
-        />
-
-        <div className="flex flex-wrap gap-4 items-end">
-          <div className="min-w-[130px]">
-            <label className="block text-xs font-semibold uppercase tracking-wide text-[var(--foreground-secondary)] mb-1">
-              Rows per page
+          trailing={
+            <label className="flex items-center gap-2 text-xs text-[var(--foreground-secondary)]">
+              Rows
+              <select
+                value={initialPageSize}
+                onChange={(e) => push({ pageSize: e.target.value, page: 1 })}
+                className="input-field py-1.5 w-20"
+              >
+                {pageSizes.map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
             </label>
-            <select
-              value={initialPageSize}
-              onChange={(e) => push({ pageSize: e.target.value, page: 1 })}
-              className="input-field"
-            >
-              {pageSizes.map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+          }
+        />
       </div>
 
       {!initialSymbol && (
@@ -348,16 +346,16 @@ export default function FloorsheetClient({
       )}
 
       {data && !data.message && (
-        <div className={isPending ? "space-y-6 opacity-60" : "space-y-6"}>
-          <div className="card p-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className={isPending ? "space-y-4 opacity-60" : "space-y-4"}>
+          <div className="card px-4 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <FiBarChart2 className="w-5 h-5" />
-                <span className="font-semibold">
+                <FiBarChart2 className="w-4 h-4" />
+                <span className="font-semibold text-sm">
                   {data.symbol} · {data.security_name}
                 </span>
               </div>
-              <span className="text-sm number-mono text-[var(--foreground-secondary)]">
+              <span className="text-xs number-mono text-[var(--foreground-secondary)]">
                 {data.date_range.start} → {data.date_range.end}
                 {data.preset_label ? ` · ${data.preset_label}` : ""}
               </span>
@@ -365,32 +363,26 @@ export default function FloorsheetClient({
           </div>
 
           {summary && (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="stat-card">
-                <p className="stat-label">Trades</p>
-                <p className="stat-value number-mono">
-                  {formatNumber(summary.transaction_count)}
-                </p>
-              </div>
-              <div className="stat-card">
-                <p className="stat-label">Quantity</p>
-                <p className="stat-value number-mono">
-                  {formatNumber(summary.total_quantity)}
-                </p>
-              </div>
-              <div className="stat-card">
-                <p className="stat-label">Amount</p>
-                <p className="stat-value number-mono">
-                  Rs. {formatAmount(summary.total_amount)}
-                </p>
-              </div>
-              <div className="stat-card">
-                <p className="stat-label">Average Rate</p>
-                <p className="stat-value number-mono">
-                  {formatAmount(summary.avg_rate)}
-                </p>
-              </div>
-            </div>
+            <StatStrip
+              items={[
+                {
+                  label: "Trades",
+                  value: formatNumber(summary.transaction_count),
+                },
+                {
+                  label: "Quantity",
+                  value: formatNumber(summary.total_quantity),
+                },
+                {
+                  label: "Amount",
+                  value: `Rs. ${formatAmount(summary.total_amount)}`,
+                },
+                {
+                  label: "Average Rate",
+                  value: formatAmount(summary.avg_rate),
+                },
+              ]}
+            />
           )}
 
           <div className="card p-0 overflow-hidden">
