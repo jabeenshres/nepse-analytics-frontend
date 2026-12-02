@@ -114,8 +114,16 @@ export default function SymbolCombobox({
         select(results[activeIndex]);
         return;
       }
-      const exact = bySymbol.get(query.trim().toUpperCase());
-      if (exact) select(exact);
+      const typed = query.trim().toUpperCase();
+      const exact = bySymbol.get(typed);
+      if (exact) {
+        select(exact);
+      } else if (typed) {
+        // Fallback for a direct symbol entry when the index is unavailable or
+        // the suggestion list has not matched yet.
+        onSelect?.(typed);
+        setOpen(false);
+      }
     } else if (event.key === "Escape") {
       setOpen(false);
     }
@@ -168,7 +176,20 @@ export default function SymbolCombobox({
           <ul id="symbol-options" role="listbox" className="max-h-72 overflow-y-auto">
             {results.length === 0 && (
               <li className="px-4 py-3 text-sm text-[var(--foreground-muted)]">
-                No matching stock.
+                {query.trim() ? (
+                  <button
+                    type="button"
+                    className="text-left hover:text-[var(--foreground)]"
+                    onClick={() => {
+                      onSelect?.(query.trim().toUpperCase());
+                      setOpen(false);
+                    }}
+                  >
+                    No match. Load <span className="font-semibold">{query.trim().toUpperCase()}</span> anyway.
+                  </button>
+                ) : (
+                  "No matching stock."
+                )}
               </li>
             )}
 
