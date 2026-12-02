@@ -8,6 +8,9 @@ export const stock_list_endpoint = "api/stock-data/";
 // Get latest stock data with filters (search, gainer, date)
 export const stock_latest_endpoint = "api/stock-data/latest/";
 
+// Lightweight symbol index for autocomplete (id, symbol, name, type)
+export const stock_symbols_endpoint = "api/stock-data/symbols/";
+
 // Stock data entries
 export const stock_entries_endpoint = "api/stock-data/entries/";
 
