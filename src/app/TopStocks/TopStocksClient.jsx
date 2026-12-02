@@ -248,110 +248,110 @@ export default function TopStocksClient({ topStocks, breakoutWatchlist, accumula
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-3">
-            <FiZap className="w-7 h-7 text-[var(--color-warning)]" />
-            Top Stocks to Watch
-          </h1>
-          <p className="text-[var(--foreground-muted)]">
-            Stocks showing unusual activity and potential breakout patterns
-            {analysisDate && (
-              <span className="ml-2 text-[var(--color-accent)]">
-                • Analysis Date: {new Date(analysisDate).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}
-              </span>
-            )}
-          </p>
-        </div>
+      <div>
+        <h1 className="text-2xl font-bold flex items-center gap-2">
+          <FiZap className="w-6 h-6 text-[var(--color-warning)]" />
+          Top Stocks to Watch
+        </h1>
+        <p className="text-sm text-[var(--foreground-muted)]">
+          Unusual activity and potential breakout patterns
+          {analysisDate && (
+            <span className="ml-2 text-[var(--color-accent)]">
+              • {new Date(analysisDate).toLocaleDateString("en-US", {
+                year: "numeric",
+                month: "short",
+                day: "numeric",
+              })}
+            </span>
+          )}
+        </p>
       </div>
 
-      {/* Date Filter */}
-      <div className="card p-4">
-        <div className="flex flex-wrap items-center gap-4">
-          <div className="flex items-center gap-2">
-            <FiCalendar className="text-[var(--foreground-muted)]" />
-            <span className="text-sm font-medium">Analysis Date:</span>
-          </div>
-          <div className="flex items-center gap-2 flex-1 min-w-[200px]">
+      {/* Compact filters: date + security type + symbol search */}
+      <div className="card p-3 space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            <FiCalendar className="w-4 h-4 text-[var(--foreground-muted)]" />
             <input
               type="date"
               value={analysisDate}
               onChange={handleDateChange}
-              max={new Date().toISOString().split('T')[0]} // Can't select future dates
-              className="input-field flex-1"
+              max={new Date().toISOString().split("T")[0]}
+              className="input-field py-1.5 text-sm w-40"
+              aria-label="Analysis date"
             />
             {analysisDate && (
               <button
                 onClick={clearDate}
-                className="btn-secondary flex items-center gap-2"
+                className="btn-secondary px-2 py-1.5 text-xs flex items-center gap-1"
                 title="Clear date filter"
               >
-                <FiX className="w-4 h-4" />
-                Today
+                <FiX className="w-3.5 h-3.5" />
+                Latest
               </button>
             )}
           </div>
-          <div className="text-xs text-[var(--foreground-muted)]">
-            {analysisDate 
-              ? "Viewing historical analysis based on data up to selected date"
-              : "Viewing latest analysis (current date)"}
-          </div>
-        </div>
-      </div>
 
-      {/* Stock Type Filter */}
-      <div className="card p-4">
-        <div className="flex flex-wrap items-center gap-4">
-          <div className="flex items-center gap-2">
-            <FiFilter className="text-[var(--foreground-muted)]" />
-            <span className="text-sm font-medium">Security Type:</span>
-          </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <FiFilter className="w-4 h-4 text-[var(--foreground-muted)]" />
             {STOCK_TYPES.map((type) => (
               <button
                 key={type.value}
                 onClick={() => handleStockTypeChange(type.value)}
-                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                   stockType === type.value
                     ? "text-white"
                     : "text-[var(--foreground-secondary)] hover:bg-[var(--background-tertiary)]"
                 }`}
                 style={{
-                  backgroundColor: stockType === type.value ? type.color : "var(--background-secondary)",
-                  border: `1px solid ${stockType === type.value ? type.color : "var(--border-color)"}`,
+                  backgroundColor:
+                    stockType === type.value
+                      ? type.color
+                      : "var(--background-secondary)",
+                  border: `1px solid ${
+                    stockType === type.value
+                      ? type.color
+                      : "var(--border-color)"
+                  }`,
                 }}
               >
                 {type.label}
               </button>
             ))}
           </div>
-        </div>
-      </div>
 
-      {/* Search */}
-      <div className="card p-4">
-        <div className="flex gap-4">
-          <div className="relative flex-1">
-            <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--foreground-muted)]" />
-            <input
-              type="text"
-              placeholder="Search by symbol (e.g., NABIL, AKJCL)"
-              className="input-field pl-10 uppercase"
-              value={searchSymbol}
-              onChange={(e) => setSearchSymbol(e.target.value.toUpperCase())}
-              onKeyPress={(e) => e.key === "Enter" && handleSearch()}
-            />
+          <div className="flex items-center gap-2 flex-1 min-w-[220px]">
+            <div className="relative flex-1">
+              <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--foreground-muted)]" />
+              <input
+                type="text"
+                placeholder="Search symbol (e.g. NABIL)"
+                className="input-field pl-9 py-1.5 text-sm uppercase"
+                value={searchSymbol}
+                onChange={(e) => setSearchSymbol(e.target.value.toUpperCase())}
+                onKeyPress={(e) => e.key === "Enter" && handleSearch()}
+              />
+            </div>
+            <button
+              onClick={handleSearch}
+              className="btn-primary px-3 py-1.5 text-sm"
+            >
+              Analyze
+            </button>
           </div>
-          <button onClick={handleSearch} className="btn-primary">
-            Analyze
-          </button>
         </div>
+
+        <p className="text-[11px] text-[var(--foreground-muted)]">
+          {analysisDate
+            ? "Historical analysis based on data up to the selected date"
+            : "Viewing the latest analysis"}
+        </p>
       </div>
 
       {/* Tabs */}
-      <div className="tab-group">
+      <div className="tab-group overflow-x-auto">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           return (
