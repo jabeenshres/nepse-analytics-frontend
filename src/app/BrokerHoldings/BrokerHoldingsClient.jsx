@@ -22,9 +22,14 @@ import {
   FiLink,
   FiRefreshCw,
 } from "react-icons/fi";
+import dynamic from "next/dynamic";
 import SymbolCombobox from "./SymbolCombobox";
 import DatePresets from "./DatePresets";
-import BrokerNetChart from "./BrokerNetChart";
+
+const BrokerBarChart = dynamic(
+  () => import("../../components/BrokerBarChart/brokerBarChart"),
+  { ssr: false, loading: () => <div className="skeleton h-80 w-full" /> }
+);
 
 const SORT_OPTIONS = [
   { value: "net", label: "Net quantity" },
@@ -119,6 +124,7 @@ export default function BrokerHoldingsClient({
   error,
   symbols = [],
   suggested = [],
+  indexError = "",
   initialSymbol,
   initialPreset = "latest_30",
   initialStartDate = "",
@@ -391,6 +397,7 @@ export default function BrokerHoldingsClient({
             value={initialSymbol}
             onSelect={selectSymbol}
             autoFocus={!initialSymbol}
+            indexError={indexError}
           />
           {initialSymbol && (
             <button
@@ -790,8 +797,17 @@ export default function BrokerHoldingsClient({
             </div>
           </div>
 
-          {/* Charts */}
-          <BrokerNetChart brokers={data.brokers} priceContext={price} />
+          {/* Chart */}
+          <div className="card p-6">
+            <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
+              <h2 className="text-lg font-semibold">Top 15 Brokers — Bought vs Sold</h2>
+              <span className="text-xs text-[var(--foreground-muted)]">
+                Self-trades {summary.self_trades_excluded ? "excluded" : "included"} (
+                {summary.self_trade_qty_pct}% of quantity)
+              </span>
+            </div>
+            <BrokerBarChart brokers={data.brokers} maxBrokers={15} />
+          </div>
 
           {/* Table */}
           <div className="card p-0 overflow-hidden">

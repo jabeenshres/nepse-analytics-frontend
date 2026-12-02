@@ -28,6 +28,7 @@ export default async function BrokerHoldingsPage({ searchParams }) {
   // in the picker therefore makes no HTTP requests at all.
   let symbols = [];
   let suggested = [];
+  let symbolsError = "";
   try {
     const res = await axios.get(`${SERVER_BASE_URL}${stock_symbols_endpoint}`, {
       headers,
@@ -36,7 +37,13 @@ export default async function BrokerHoldingsPage({ searchParams }) {
     symbols = res.data?.symbols || [];
     suggested = res.data?.suggested || [];
   } catch (err) {
-    console.error("Error fetching symbol index:", err.message);
+    symbolsError =
+      "Symbol suggestions are unavailable right now. Type the exact symbol and press Enter.";
+    console.error(
+      "Error fetching symbol index:",
+      err.response?.status,
+      err.message
+    );
   }
 
   const preset =
@@ -80,6 +87,7 @@ export default async function BrokerHoldingsPage({ searchParams }) {
       error={error}
       symbols={symbols}
       suggested={suggested}
+      indexError={symbolsError}
       initialSymbol={symbol}
       initialPreset={preset}
       initialStartDate={startDate}

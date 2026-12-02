@@ -35,6 +35,7 @@ export default function SymbolCombobox({
   onSelect,
   autoFocus = false,
   disabled = false,
+  indexError = "",
 }) {
   const [query, setQuery] = useState(value);
   const [open, setOpen] = useState(false);
@@ -69,10 +70,15 @@ export default function SymbolCombobox({
     const q = query.trim().toLowerCase();
 
     if (!q) {
-      return suggested
+      const preferred = suggested
         .map((symbol) => bySymbol.get(symbol))
         .filter(Boolean)
         .slice(0, 8);
+      if (preferred.length) return preferred;
+
+      // Never show an empty dropdown when the index is available: the API's
+      // "suggested" list depends on scrape freshness, the index does not.
+      return pool.slice(0, 8);
     }
 
     return pool
@@ -174,6 +180,15 @@ export default function SymbolCombobox({
       {open && !disabled && (
         <div className="absolute z-30 mt-1 w-full rounded-lg border border-[var(--border-color)] bg-[var(--background-secondary)] shadow-lg overflow-hidden">
           <ul id="symbol-options" role="listbox" className="max-h-72 overflow-y-auto">
+            {indexError && (
+              <li
+                className="px-4 py-2 text-xs"
+                style={{ color: "var(--color-warning)" }}
+              >
+                {indexError}
+              </li>
+            )}
+
             {results.length === 0 && (
               <li className="px-4 py-3 text-sm text-[var(--foreground-muted)]">
                 {query.trim() ? (
@@ -188,7 +203,7 @@ export default function SymbolCombobox({
                     No match. Load <span className="font-semibold">{query.trim().toUpperCase()}</span> anyway.
                   </button>
                 ) : (
-                  "No matching stock."
+                  "Start typing a symbol or company name…"
                 )}
               </li>
             )}
