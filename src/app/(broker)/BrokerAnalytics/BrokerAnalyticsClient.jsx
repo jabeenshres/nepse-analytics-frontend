@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   FiActivity,
@@ -12,6 +12,7 @@ import {
   FiTrendingUp,
 } from "react-icons/fi";
 import DatePresets from "@/components/DatePresets/DatePresets";
+import StatStrip from "@/components/StatStrip/StatStrip";
 
 const formatNumber = (value) => {
   if (value === null || value === undefined) return "—";
@@ -69,10 +70,82 @@ export default function BrokerAnalyticsClient({
   const [activeList, setActiveList] = useState("buys");
   const [copied, setCopied] = useState(false);
 
+  const [activeBroker, setActiveBroker] = useState(initialBroker);
+  const [detailData, setDetailData] = useState(detail);
+  const [detailState, setDetailState] = useState("idle");
+  const [detailErrorState, setDetailErrorState] = useState(detailError || "");
+  const [metric, setMetric] = useState(initialMetric);
+  const detailRequest = useRef(null);
+
   useEffect(() => {
     setPreset(initialPreset);
     if (initialPreset !== "custom") setShowCustom(false);
   }, [initialPreset]);
+
+  useEffect(() => {
+    setActiveBroker(initialBroker);
+    setDetailData(detail);
+    setDetailErrorState(detailError || "");
+    setMetric(initialMetric);
+  }, [initialBroker, detail, detailError, initialMetric]);
+
+  useEffect(() => {
+    return () => detailRequest.current?.abort();
+  }, []);
+
+  const loadDetail = async (broker, overrides = {}) => {
+    if (!broker) return;
+
+    detailRequest.current?.abort();
+    const controller = new AbortController();
+    detailRequest.current = controller;
+
+    const nextMetric = overrides.metric || metric;
+    const nextPreset = overrides.preset || preset;
+    const nextStart =
+      overrides.startDate !== undefined ? overrides.startDate : startDate;
+    const nextEnd =
+      overrides.endDate !== undefined ? overrides.endDate : endDate;
+
+    setMetric(nextMetric);
+    setActiveBroker(broker);
+    setDetailState("loading");
+    setDetailErrorState("");
+
+    const params = new URLSearchParams({
+      broker: String(broker),
+      preset: nextPreset,
+      metric: nextMetric,
+      limit: String(initialLimit),
+    });
+    if (nextPreset === "custom") {
+      if (nextStart) params.set("start_date", nextStart);
+      if (nextEnd) params.set("end_date", nextEnd);
+    }
+
+    try {
+      const response = await fetch(
+        `/api/broker-analytics/detail?${params.toString()}`,
+        { signal: controller.signal, cache: "no-store" }
+      );
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to load broker detail");
+      }
+      setDetailData(data);
+      setDetailState("idle");
+
+      const url = new URL(window.location.href);
+      url.searchParams.set("broker", String(broker));
+      url.searchParams.set("metric", nextMetric);
+      window.history.replaceState(null, "", url);
+    } catch (err) {
+      if (err.name !== "AbortError") {
+        setDetailErrorState(err.message);
+        setDetailState("error");
+      }
+    }
+  };
 
   const buildQuery = (overrides = {}) => {
     const nextPreset = overrides.preset !== undefined ? overrides.preset : preset;
@@ -81,10 +154,10 @@ export default function BrokerAnalyticsClient({
     const nextEnd =
       overrides.endDate !== undefined ? overrides.endDate : endDate;
     const broker =
-      overrides.broker !== undefined ? overrides.broker : initialBroker;
+      overrides.broker !== undefined ? overrides.broker : activeBroker;
     const sort = overrides.sort !== undefined ? overrides.sort : initialSort;
-    const metric =
-      overrides.metric !== undefined ? overrides.metric : initialMetric;
+    const nextMetric =
+      overrides.metric !== undefined ? overrides.metric : metric;
 
     const params = new URLSearchParams();
     if (broker) params.set("broker", String(broker));
@@ -94,7 +167,7 @@ export default function BrokerAnalyticsClient({
       if (nextEnd) params.set("end_date", nextEnd);
     }
     if (sort) params.set("sort", sort);
-    if (metric) params.set("metric", metric);
+    if (nextMetric) params.set("metric", nextMetric);
     params.set("limit", String(initialLimit));
     return params.toString();
   };
@@ -105,9 +178,12 @@ export default function BrokerAnalyticsClient({
     });
   };
 
-  const selectBroker = (broker) => push({ broker });
+  const selectBroker = (broker) => loadDetail(broker);
   const selectSort = (sort) => push({ sort });
-  const selectMetric = (metric) => push({ metric });
+  const selectMetric = (nextMetric) => {
+    setMetric(nextMetric);
+    loadDetail(activeBroker, { metric: nextMetric });
+  };
 
   const selectPreset = (value) => {
     setPreset(value);
@@ -157,11 +233,11 @@ export default function BrokerAnalyticsClient({
     <div className="space-y-6">
       <div className="flex items-start justify-between flex-wrap gap-4">
         <div>
-          <h1 className="text-3xl font-bold mb-1 flex items-center gap-2">
-            <FiActivity className="w-7 h-7" />
+          <h1 className="text-2xl font-bold flex items-center gap-2">
+            <FiActivity className="w-6 h-6" />
             Broker Analytics
           </h1>
-          <p className="text-[var(--foreground-muted)]">
+          <p className="text-sm text-[var(--foreground-muted)]">
             Who is buying and selling across the market, by broker
           </p>
         </div>
@@ -185,7 +261,7 @@ export default function BrokerAnalyticsClient({
         </div>
       </div>
 
-      <div className="card p-4 space-y-3">
+      <div className="card p-3">
         <DatePresets
           preset={preset}
           showCustom={showCustom}
@@ -200,25 +276,23 @@ export default function BrokerAnalyticsClient({
           onStartChange={setStartDate}
           onEndChange={setEndDate}
           onApplyCustom={applyCustom}
-        />
-        <div className="flex flex-wrap items-end gap-4">
-          <div className="min-w-[170px]">
-            <label className="block text-xs font-semibold uppercase tracking-wide text-[var(--foreground-secondary)] mb-1">
-              Rank brokers by
+          trailing={
+            <label className="flex items-center gap-2 text-xs text-[var(--foreground-secondary)]">
+              Rank by
+              <select
+                value={initialSort}
+                onChange={(e) => selectSort(e.target.value)}
+                className="input-field py-1.5 text-xs w-36"
+              >
+                {SORTS.map((sort) => (
+                  <option key={sort.value} value={sort.value}>
+                    {sort.label}
+                  </option>
+                ))}
+              </select>
             </label>
-            <select
-              value={initialSort}
-              onChange={(e) => selectSort(e.target.value)}
-              className="input-field"
-            >
-              {SORTS.map((sort) => (
-                <option key={sort.value} value={sort.value}>
-                  {sort.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+          }
+        />
       </div>
 
       {error && (
@@ -278,7 +352,7 @@ export default function BrokerAnalyticsClient({
               </thead>
               <tbody>
                 {brokers.map((row) => {
-                  const active = row.broker === initialBroker;
+                  const active = row.broker === activeBroker;
                   return (
                     <tr
                       key={row.broker}
@@ -346,7 +420,7 @@ export default function BrokerAnalyticsClient({
 
         {/* Detail */}
         <div className="space-y-4 lg:col-span-2">
-          {!initialBroker && (
+          {!activeBroker && (
             <div className="card p-6 flex items-start gap-3">
               <FiInfo className="w-5 h-5 mt-0.5 shrink-0 text-[var(--foreground-secondary)]" />
               <div>
@@ -359,79 +433,71 @@ export default function BrokerAnalyticsClient({
             </div>
           )}
 
-          {detailError && (
+          {detailErrorState && (
             <div className="card p-4 text-sm" style={{ color: "var(--color-danger)" }}>
-              {detailError}
+              {detailErrorState}
             </div>
           )}
 
-          {detail?.summary && (
+          {detailState === "loading" && (
+            <div className="card px-4 py-2 text-xs text-[var(--foreground-muted)]">
+              Updating broker detail…
+            </div>
+          )}
+
+          {detailData?.summary && (
             <>
               <div className="card p-4">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-lg font-semibold number-mono">
-                    Broker {detail.broker}
+                    Broker {detailData.broker}
                   </h2>
                   <span
                     className={
-                      detail.summary.net_qty >= 0 ? "badge-gain" : "badge-loss"
+                      detailData.summary.net_qty >= 0 ? "badge-gain" : "badge-loss"
                     }
                   >
-                    {detail.summary.net_qty >= 0 ? "Net buyer" : "Net seller"}
+                    {detailData.summary.net_qty >= 0 ? "Net buyer" : "Net seller"}
                   </span>
                 </div>
                 <p className="text-xs text-[var(--foreground-muted)] mt-1">
-                  {detail.summary.stocks_traded} stocks ·{" "}
-                  {detail.summary.trades} trades
+                  {detailData.summary.stocks_traded} stocks ·{" "}
+                  {detailData.summary.trades} trades
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div className="stat-card">
-                  <p className="stat-label">Bought</p>
-                  <p className="stat-value number-mono">
-                    {formatNumber(detail.summary.bought_qty)}
-                  </p>
-                  <p className="stat-change price-up">
-                    Rs. {formatAmount(detail.summary.bought_amount)}
-                  </p>
-                </div>
-                <div className="stat-card">
-                  <p className="stat-label">Sold</p>
-                  <p className="stat-value number-mono">
-                    {formatNumber(detail.summary.sold_qty)}
-                  </p>
-                  <p className="stat-change price-down">
-                    Rs. {formatAmount(detail.summary.sold_amount)}
-                  </p>
-                </div>
-                <div className="stat-card">
-                  <p className="stat-label">Net</p>
-                  <p
-                    className={`stat-value number-mono ${
-                      detail.summary.net_qty > 0
-                        ? "price-up"
-                        : detail.summary.net_qty < 0
-                        ? "price-down"
-                        : ""
-                    }`}
-                  >
-                    {formatSigned(detail.summary.net_qty)}
-                  </p>
-                  <p className="stat-change text-[var(--foreground-muted)]">
-                    Rs. {formatAmount(detail.summary.net_amount)}
-                  </p>
-                </div>
-                <div className="stat-card">
-                  <p className="stat-label">Turnover</p>
-                  <p className="stat-value number-mono">
-                    Rs. {formatAmount(detail.summary.turnover)}
-                  </p>
-                  <p className="stat-change text-[var(--foreground-muted)]">
-                    {formatNumber(detail.summary.gross_qty)} qty
-                  </p>
-                </div>
-              </div>
+              <StatStrip
+                items={[
+                  {
+                    label: "Bought",
+                    value: formatNumber(detailData.summary.bought_qty),
+                    sub: `Rs. ${formatAmount(detailData.summary.bought_amount)}`,
+                    tone: "up",
+                  },
+                  {
+                    label: "Sold",
+                    value: formatNumber(detailData.summary.sold_qty),
+                    sub: `Rs. ${formatAmount(detailData.summary.sold_amount)}`,
+                    tone: "down",
+                  },
+                  {
+                    label: "Net",
+                    value: formatSigned(detailData.summary.net_qty),
+                    sub: `Rs. ${formatAmount(detailData.summary.net_amount)}`,
+                    tone:
+                      detailData.summary.net_qty > 0
+                        ? "up"
+                        : detailData.summary.net_qty < 0
+                        ? "down"
+                        : "muted",
+                  },
+                  {
+                    label: "Turnover",
+                    value: `Rs. ${formatAmount(detailData.summary.turnover)}`,
+                    sub: `${formatNumber(detailData.summary.gross_qty)} qty`,
+                  },
+                ]}
+              />
 
               <div className="card p-4">
                 <div className="flex items-center justify-between gap-2 mb-3">
@@ -452,7 +518,7 @@ export default function BrokerAnalyticsClient({
                       type="button"
                       onClick={() => selectMetric("quantity")}
                       className={`px-2 py-1 rounded text-xs ${
-                        initialMetric === "quantity"
+                        metric === "quantity"
                           ? "btn-primary"
                           : "btn-secondary"
                       }`}
@@ -463,7 +529,7 @@ export default function BrokerAnalyticsClient({
                       type="button"
                       onClick={() => selectMetric("amount")}
                       className={`px-2 py-1 rounded text-xs ${
-                        initialMetric === "amount"
+                        metric === "amount"
                           ? "btn-primary"
                           : "btn-secondary"
                       }`}

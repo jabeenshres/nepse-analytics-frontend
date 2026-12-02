@@ -24,10 +24,11 @@ export default function DatePresets({
   onStartChange,
   onEndChange,
   onApplyCustom,
+  trailing = null,
 }) {
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
         {PRESET_OPTIONS.map((option) => (
           <button
             key={option.value}
@@ -57,6 +58,10 @@ export default function DatePresets({
           <FiCalendar className="w-4 h-4" />
           Custom
         </button>
+
+        {trailing && (
+          <div className="flex items-center gap-2 ml-auto">{trailing}</div>
+        )}
       </div>
 
       {showCustom && (

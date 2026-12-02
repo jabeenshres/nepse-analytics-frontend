@@ -25,6 +25,7 @@ import {
 import dynamic from "next/dynamic";
 import SymbolCombobox from "@/components/SymbolPicker/SymbolCombobox";
 import DatePresets from "@/components/DatePresets/DatePresets";
+import StatStrip from "@/components/StatStrip/StatStrip";
 
 const BrokerBarChart = dynamic(
   () => import("../../components/BrokerBarChart/brokerBarChart"),
@@ -351,14 +352,14 @@ export default function BrokerHoldingsClient({
   const suggestedChips = suggested.filter((symbol) => symbolMeta.has(symbol));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex items-start justify-between flex-wrap gap-4">
         <div>
-          <h1 className="text-3xl font-bold mb-1 flex items-center gap-2">
-            <FiUsers className="w-7 h-7" />
+          <h1 className="text-2xl font-bold flex items-center gap-2">
+            <FiUsers className="w-6 h-6" />
             Broker Holdings
           </h1>
-          <p className="text-[var(--foreground-muted)]">
+          <p className="text-sm text-[var(--foreground-muted)]">
             Per-broker bought, sold and net activity from the NEPSE floorsheet
           </p>
         </div>
@@ -389,7 +390,7 @@ export default function BrokerHoldingsClient({
       </div>
 
       {/* Controls */}
-      <div className="card p-4 space-y-4">
+      <div className="card p-3 space-y-3">
         <div className="flex flex-wrap gap-3 items-center">
           <SymbolCombobox
             symbols={symbols}
@@ -426,72 +427,68 @@ export default function BrokerHoldingsClient({
           onStartChange={setStartDate}
           onEndChange={setEndDate}
           onApplyCustom={applyCustom}
+          trailing={
+            <div className="flex items-center gap-2">
+              <select
+                value={initialSortBy}
+                onChange={(e) => push({ sortBy: e.target.value })}
+                aria-label="Sort brokers by"
+                className="input-field py-1.5 text-xs w-36"
+              >
+                {SORT_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={initialLimit}
+                onChange={(e) => push({ limit: e.target.value })}
+                aria-label="Maximum brokers"
+                className="input-field py-1.5 text-xs w-24"
+              >
+                {LIMIT_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    Top {opt}
+                  </option>
+                ))}
+              </select>
+            </div>
+          }
         />
 
-        <div className="flex flex-wrap gap-4 items-end">
-          <div className="min-w-[170px]">
-            <label className="block text-xs font-semibold uppercase tracking-wide text-[var(--foreground-secondary)] mb-1">
-              Sort By
+        <details className="text-sm">
+          <summary className="cursor-pointer text-[var(--foreground-secondary)]">
+            More filters
+          </summary>
+          <div className="flex flex-wrap gap-4 items-end mt-2">
+            <div className="min-w-[140px]">
+              <label className="block text-xs font-semibold uppercase tracking-wide text-[var(--foreground-secondary)] mb-1">
+                Min Net Qty
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="100"
+                value={initialMinNetQty}
+                onChange={(e) => push({ minNetQty: e.target.value || "0" })}
+                aria-label="Minimum absolute net quantity"
+                className="input-field number-mono"
+              />
+            </div>
+            <label className="flex items-center gap-2 text-sm text-[var(--foreground-secondary)] cursor-pointer pb-2">
+              <input
+                type="checkbox"
+                checked={initialExcludeSelfTrades}
+                onChange={(e) =>
+                  push({ excludeSelfTrades: e.target.checked ? "true" : "false" })
+                }
+                className="w-4 h-4"
+              />
+              Exclude self-trades
             </label>
-            <select
-              value={initialSortBy}
-              onChange={(e) => push({ sortBy: e.target.value })}
-              aria-label="Sort brokers by"
-              className="input-field"
-            >
-              {SORT_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
           </div>
-
-          <div className="min-w-[140px]">
-            <label className="block text-xs font-semibold uppercase tracking-wide text-[var(--foreground-secondary)] mb-1">
-              Min Net Qty
-            </label>
-            <input
-              type="number"
-              min="0"
-              step="100"
-              value={initialMinNetQty}
-              onChange={(e) => push({ minNetQty: e.target.value || "0" })}
-              aria-label="Minimum absolute net quantity"
-              className="input-field number-mono"
-            />
-          </div>
-
-          <div className="min-w-[110px]">
-            <label className="block text-xs font-semibold uppercase tracking-wide text-[var(--foreground-secondary)] mb-1">
-              Show
-            </label>
-            <select
-              value={initialLimit}
-              onChange={(e) => push({ limit: e.target.value })}
-              aria-label="Maximum brokers"
-              className="input-field"
-            >
-              {LIMIT_OPTIONS.map((opt) => (
-                <option key={opt} value={opt}>
-                  Top {opt}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <label className="flex items-center gap-2 text-sm text-[var(--foreground-secondary)] cursor-pointer pb-2">
-            <input
-              type="checkbox"
-              checked={initialExcludeSelfTrades}
-              onChange={(e) =>
-                push({ excludeSelfTrades: e.target.checked ? "true" : "false" })
-              }
-              className="w-4 h-4"
-            />
-            Exclude self-trades
-          </label>
-        </div>
+        </details>
       </div>
 
       {/* Empty state: no API call until a symbol is chosen. */}
@@ -622,9 +619,9 @@ export default function BrokerHoldingsClient({
             </div>
           )}
 
-          {/* Coverage + reliability banner */}
-          <div
-            className="card p-4"
+          {/* Coverage + reliability, collapsed to one line */}
+          <details
+            className="card px-4 py-2.5"
             style={{
               borderColor:
                 coverage.coverage_pct < 100
@@ -632,29 +629,21 @@ export default function BrokerHoldingsClient({
                   : "var(--color-success)",
             }}
           >
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-              <div className="flex items-center gap-2">
-                <FiBarChart2 className="w-5 h-5" />
-                <span className="font-semibold">
-                  {data.symbol} · {data.security_name}
-                </span>
-              </div>
-              <span className="text-sm number-mono text-[var(--foreground-secondary)]">
-                {data.date_range.start} → {data.date_range.end}
-                {data.preset_label ? ` · ${data.preset_label}` : ""}
+            <summary className="cursor-pointer flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span className="flex items-center gap-2 font-semibold">
+                <FiBarChart2 className="w-4 h-4" />
+                {data.symbol} · {data.security_name}
               </span>
-            </div>
+              <span className="text-xs number-mono text-[var(--foreground-secondary)]">
+                {coverage.trading_days_with_data}/{coverage.trading_days_expected} days (
+                {coverage.coverage_pct}%) · {reliability.label} ·{" "}
+                {data.date_range.start} → {data.date_range.end}
+              </span>
+            </summary>
 
-            <div className="grid sm:grid-cols-3 gap-4 text-sm">
+            <div className="mt-3 grid sm:grid-cols-3 gap-3 text-sm">
               <div>
-                <p className="text-[var(--foreground-muted)]">Data coverage</p>
-                <p className="font-semibold number-mono">
-                  {coverage.trading_days_with_data}/{coverage.trading_days_expected} days (
-                  {coverage.coverage_pct}%)
-                </p>
-              </div>
-              <div>
-                <p className="text-[var(--foreground-muted)]">Prior history for baseline</p>
+                <p className="text-[var(--foreground-muted)]">Prior history</p>
                 <p className="font-semibold number-mono">
                   {baseline.available_days} days
                   {baseline.first_data_date ? ` from ${baseline.first_data_date}` : ""}
@@ -664,21 +653,25 @@ export default function BrokerHoldingsClient({
                 <p className="text-[var(--foreground-muted)]">Holdings estimate</p>
                 <p className="font-semibold">{reliability.label}</p>
               </div>
+              <div>
+                <p className="text-[var(--foreground-muted)]">Self-trades</p>
+                <p className="font-semibold number-mono">
+                  {summary.self_trade_qty_pct}% of quantity
+                </p>
+              </div>
             </div>
 
             {baseline.description && (
-              <p className="mt-3 text-xs text-[var(--foreground-muted)]">
+              <p className="mt-2 text-xs text-[var(--foreground-muted)]">
                 * Est. Holding = prior history before {data.date_range.start} plus
-                net activity in range, as of {data.date_range.end}. It is a
-                cumulative position, not range-only activity, so a single-day range
-                still includes earlier days.
+                net activity in range, as of {data.date_range.end}.
               </p>
             )}
 
             {coverage.warnings?.map((warning, i) => (
               <p
                 key={i}
-                className="mt-3 text-sm flex items-start gap-2"
+                className="mt-2 text-sm flex items-start gap-2"
                 style={{ color: "var(--color-warning)" }}
               >
                 <FiAlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
@@ -687,127 +680,80 @@ export default function BrokerHoldingsClient({
             ))}
 
             {coverage.missing_days?.length > 0 && (
-              <details className="mt-3">
+              <details className="mt-2">
                 <summary className="cursor-pointer text-sm text-[var(--foreground-secondary)]">
                   {coverage.missing_days.length} trading day
                   {coverage.missing_days.length === 1 ? "" : "s"} without floorsheet data
                 </summary>
-                <p className="mt-2 text-xs number-mono text-[var(--foreground-muted)]">
+                <p className="mt-1 text-xs number-mono text-[var(--foreground-muted)]">
                   {coverage.missing_days.join(", ")}
                 </p>
               </details>
             )}
-          </div>
+          </details>
 
-          {/* Summary cards */}
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="stat-card">
-              <p className="stat-label">Total Bought</p>
-              <p className="stat-value number-mono">{formatNumber(summary.total_bought_qty)}</p>
-              <p className="stat-change price-up">
-                <FiTrendingUp className="w-4 h-4" />
-                Rs. {formatAmount(summary.total_bought_amount)}
-              </p>
-            </div>
+          <StatStrip
+            items={[
+              {
+                label: "Total Bought",
+                value: formatNumber(summary.total_bought_qty),
+                sub: `Rs. ${formatAmount(summary.total_bought_amount)}`,
+                tone: "up",
+              },
+              {
+                label: "Total Sold",
+                value: formatNumber(summary.total_sold_qty),
+                sub: `Rs. ${formatAmount(summary.total_sold_amount)}`,
+                tone: "down",
+              },
+              {
+                label: `Top ${summary.top_n_count || 10} Net`,
+                value: formatSigned(summary.top_n_net),
+                sub: `Rs. ${formatAmount(summary.turnover_amount)} turnover`,
+                tone: summary.top_n_net > 0 ? "up" : summary.top_n_net < 0 ? "down" : "muted",
+              },
+              {
+                label: "Brokers Active",
+                value: summary.brokers_matched,
+                sub: `${summary.unique_buyers} buyers · ${summary.unique_sellers} sellers`,
+              },
+            ]}
+          />
 
-            <div className="stat-card">
-              <p className="stat-label">Total Sold</p>
-              <p className="stat-value number-mono">{formatNumber(summary.total_sold_qty)}</p>
-              <p className="stat-change price-down">
-                <FiTrendingDown className="w-4 h-4" />
-                Rs. {formatAmount(summary.total_sold_amount)}
-              </p>
-            </div>
-
-            <div className="stat-card">
-              <p className="stat-label">Top {summary.top_n_count || 10} Net</p>
-              <p
-                className={`stat-value number-mono ${
-                  summary.top_n_net > 0
-                    ? "price-up"
-                    : summary.top_n_net < 0
-                    ? "price-down"
-                    : ""
-                }`}
-              >
-                {formatSigned(summary.top_n_net)}
-              </p>
-              <p className="stat-change text-[var(--foreground-muted)]">
-                Rs. {formatAmount(summary.turnover_amount)} turnover
-              </p>
-            </div>
-
-            <div className="stat-card">
-              <p className="stat-label">Brokers Active</p>
-              <p className="stat-value number-mono">{summary.brokers_matched}</p>
-              <p className="stat-change text-[var(--foreground-muted)]">
-                {summary.unique_buyers} buyers · {summary.unique_sellers} sellers
-              </p>
-            </div>
-          </div>
-
-          {/* Top movers */}
-          <div className="grid sm:grid-cols-3 gap-4">
-            <div className="card p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--foreground-secondary)]">
-                Top Accumulator
-              </p>
-              {summary.top_accumulator ? (
-                <>
-                  <p className="text-xl font-bold number-mono mt-1 price-up">
-                    Broker {summary.top_accumulator.broker}
-                  </p>
-                  <p className="text-sm number-mono text-[var(--foreground-secondary)]">
-                    {formatSigned(summary.top_accumulator.net_qty)} qty
-                  </p>
-                </>
-              ) : (
-                <p className="text-sm text-[var(--foreground-muted)] mt-1">—</p>
-              )}
-            </div>
-
-            <div className="card p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--foreground-secondary)]">
-                Top Distributor
-              </p>
-              {summary.top_distributor ? (
-                <>
-                  <p className="text-xl font-bold number-mono mt-1 price-down">
-                    Broker {summary.top_distributor.broker}
-                  </p>
-                  <p className="text-sm number-mono text-[var(--foreground-secondary)]">
-                    {formatSigned(summary.top_distributor.net_qty)} qty
-                  </p>
-                </>
-              ) : (
-                <p className="text-sm text-[var(--foreground-muted)] mt-1">—</p>
-              )}
-            </div>
-
-            <div className="card p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--foreground-secondary)]">
-                Concentration (HHI)
-              </p>
-              <p className="text-xl font-bold number-mono mt-1">
-                {summary.concentration.hhi}
-              </p>
-              <p className="text-sm text-[var(--foreground-secondary)]">
-                {summary.concentration.interpretation}
-              </p>
-            </div>
-          </div>
-
-          {/* Chart */}
-          <div className="card p-6">
-            <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
-              <h2 className="text-lg font-semibold">Top 15 Brokers — Bought vs Sold</h2>
-              <span className="text-xs text-[var(--foreground-muted)]">
-                Self-trades {summary.self_trades_excluded ? "excluded" : "included"} (
-                {summary.self_trade_qty_pct}% of quantity)
-              </span>
-            </div>
-            <BrokerBarChart brokers={data.brokers} maxBrokers={15} />
-          </div>
+          <StatStrip
+            items={[
+              {
+                label: "Top Accumulator",
+                value: summary.top_accumulator
+                  ? `Broker ${summary.top_accumulator.broker}`
+                  : "—",
+                sub: summary.top_accumulator
+                  ? `${formatSigned(summary.top_accumulator.net_qty)} qty`
+                  : "",
+                tone: "up",
+              },
+              {
+                label: "Top Distributor",
+                value: summary.top_distributor
+                  ? `Broker ${summary.top_distributor.broker}`
+                  : "—",
+                sub: summary.top_distributor
+                  ? `${formatSigned(summary.top_distributor.net_qty)} qty`
+                  : "",
+                tone: "down",
+              },
+              {
+                label: "Concentration (HHI)",
+                value: summary.concentration.hhi,
+                sub: summary.concentration.interpretation,
+              },
+              {
+                label: "Self-trade share",
+                value: `${summary.self_trade_qty_pct}%`,
+                sub: summary.self_trades_excluded ? "excluded" : "included",
+              },
+            ]}
+          />
 
           {/* Table */}
           <div className="card p-0 overflow-hidden">
@@ -1012,6 +958,18 @@ export default function BrokerHoldingsClient({
                 No broker activity matched these filters.
               </p>
             )}
+          </div>
+
+          {/* Chart below the table so the broker rows are the first content block */}
+          <div className="card p-4">
+            <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
+              <h2 className="text-lg font-semibold">Top 15 Brokers — Bought vs Sold</h2>
+              <span className="text-xs text-[var(--foreground-muted)]">
+                Self-trades {summary.self_trades_excluded ? "excluded" : "included"} (
+                {summary.self_trade_qty_pct}% of quantity)
+              </span>
+            </div>
+            <BrokerBarChart brokers={data.brokers} maxBrokers={15} />
           </div>
 
           {data.notes?.length > 0 && (
