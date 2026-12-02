@@ -1,10 +1,15 @@
 "use client";
-import { useState, useEffect, useRef, useMemo, Fragment } from "react";
+import {
+  useState,
+  useEffect,
+  useMemo,
+  useTransition,
+  Fragment,
+} from "react";
 import { useRouter } from "next/navigation";
 import {
   FiSearch,
   FiX,
-  FiCalendar,
   FiAlertTriangle,
   FiInfo,
   FiTrendingUp,
@@ -13,13 +18,13 @@ import {
   FiChevronDown,
   FiChevronUp,
   FiUsers,
+  FiDownload,
+  FiLink,
+  FiRefreshCw,
 } from "react-icons/fi";
-import dynamic from "next/dynamic";
-
-const BrokerBarChart = dynamic(
-  () => import("../../components/BrokerBarChart/brokerBarChart"),
-  { ssr: false, loading: () => <div className="skeleton h-80 w-full" /> }
-);
+import SymbolCombobox from "./SymbolCombobox";
+import DatePresets from "./DatePresets";
+import BrokerNetChart from "./BrokerNetChart";
 
 const SORT_OPTIONS = [
   { value: "net", label: "Net quantity" },
@@ -29,6 +34,7 @@ const SORT_OPTIONS = [
 ];
 
 const LIMIT_OPTIONS = ["15", "25", "50", "100"];
+const RECENT_KEY = "nepse.brokerHoldings.recent";
 
 const formatNumber = (value) => {
   if (value === null || value === undefined) return "—";
@@ -49,10 +55,6 @@ const formatSigned = (value) => {
   return `${n > 0 ? "+" : ""}${n.toLocaleString("en-NP")}`;
 };
 
-/**
- * Column definitions for the sortable broker table.
- * `align` right keeps the numeric columns scannable.
- */
 const COLUMNS = [
   { key: "broker", label: "Broker", align: "left", sortValue: (b) => b.broker },
   { key: "bought_qty", label: "Bought Qty", align: "right", sortValue: (b) => b.bought_qty },
@@ -71,7 +73,8 @@ const COLUMNS = [
     hint:
       "Cumulative net position as of the range end date. Includes all prior " +
       "history, so on a single-day range it still reflects earlier days.",
-    sortValue: (b) => (b.estimated_holding_qty === null ? -1 : Math.abs(b.estimated_holding_qty)),
+    sortValue: (b) =>
+      b.estimated_holding_qty === null ? -1 : Math.abs(b.estimated_holding_qty),
   },
   { key: "share_pct", label: "Share", align: "right", sortValue: (b) => b.share_pct },
   { key: "position", label: "Position", align: "left", sortValue: (b) => b.net_qty },
@@ -83,10 +86,41 @@ const RELIABILITY_STYLE = {
   none: { className: "signal-hold", label: "Not available" },
 };
 
+function SymbolChips({ title, items, meta, onSelect }) {
+  if (!items?.length) return null;
+  return (
+    <div>
+      <p className="text-xs font-semibold uppercase tracking-wide text-[var(--foreground-secondary)] mb-2">
+        {title}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {items.map((symbol) => (
+          <button
+            key={symbol}
+            type="button"
+            onClick={() => onSelect(symbol)}
+            className="px-3 py-1.5 rounded-lg text-sm border border-[var(--border-color)] bg-[var(--background-secondary)] hover:border-[var(--color-accent)] text-left"
+          >
+            <span className="font-semibold number-mono">{symbol}</span>
+            {meta?.get(symbol) && (
+              <span className="ml-2 text-xs text-[var(--foreground-muted)]">
+                {meta.get(symbol).security_name}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function BrokerHoldingsClient({
   data,
   error,
+  symbols = [],
+  suggested = [],
   initialSymbol,
+  initialPreset = "latest_30",
   initialStartDate = "",
   initialEndDate = "",
   initialSortBy = "net",
@@ -95,90 +129,146 @@ export default function BrokerHoldingsClient({
   initialLimit = "50",
 }) {
   const router = useRouter();
+  const [isPending, startTransition] = useTransition();
 
-  const [searchSymbol, setSearchSymbol] = useState(initialSymbol || "");
+  const [preset, setPreset] = useState(initialPreset);
+  const [showCustom, setShowCustom] = useState(initialPreset === "custom");
+
+  // Keep the highlighted preset in sync with the URL after a server navigation.
+  useEffect(() => {
+    setPreset(initialPreset);
+    if (initialPreset !== "custom") setShowCustom(false);
+  }, [initialPreset]);
   const [startDate, setStartDate] = useState(initialStartDate);
   const [endDate, setEndDate] = useState(initialEndDate);
-  // The server orders rows by its own `sort_by`; header clicks then re-order the
-  // returned rows locally without another round trip. `net_qty` is the default
-  // key because the server's default `sort_by=net` orders by absolute net.
   const [sortKey, setSortKey] = useState("net_qty");
   const [sortDirection, setSortDirection] = useState("desc");
   const [expandedBroker, setExpandedBroker] = useState(null);
+  const [recents, setRecents] = useState([]);
+  const [copied, setCopied] = useState(false);
 
-  const debounceRef = useRef(null);
+  const symbolMeta = useMemo(
+    () => new Map(symbols.map((item) => [item.symbol, item])),
+    [symbols]
+  );
 
-  // Build the query string from the current control state, dropping empty values
-  // so the backend keeps applying its own latest-available-data defaults.
+  const activePreset = preset;
+  const rangeLabel = data?.date_range
+    ? `${data.date_range.start} → ${data.date_range.end}${
+        data.preset_label ? ` · ${data.preset_label}` : ""
+      }`
+    : "";
+
+  // Load / persist recent symbols (client-only).
+  useEffect(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+      if (Array.isArray(stored)) setRecents(stored.slice(0, 6));
+    } catch {
+      setRecents([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!data?.symbol) return;
+    setRecents((previous) => {
+      const next = [data.symbol, ...previous.filter((s) => s !== data.symbol)].slice(0, 6);
+      try {
+        localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+      } catch {
+        // localStorage may be blocked; recents are a nicety.
+      }
+      return next;
+    });
+  }, [data?.symbol]);
+
   const buildQuery = (overrides = {}) => {
-    const params = new URLSearchParams();
-    const symbol = overrides.symbol !== undefined ? overrides.symbol : searchSymbol;
-    const sDate = overrides.startDate !== undefined ? overrides.startDate : startDate;
-    const eDate = overrides.endDate !== undefined ? overrides.endDate : endDate;
+    const symbol = overrides.symbol !== undefined ? overrides.symbol : initialSymbol;
+    const nextPreset = overrides.preset !== undefined ? overrides.preset : activePreset;
+    const nextStart =
+      overrides.startDate !== undefined ? overrides.startDate : startDate;
+    const nextEnd = overrides.endDate !== undefined ? overrides.endDate : endDate;
 
-    if (symbol && symbol.trim()) params.set("symbol", symbol.trim().toUpperCase());
-    if (sDate) params.set("start_date", sDate);
-    if (eDate) params.set("end_date", eDate);
-    if (overrides.sort_by !== undefined) params.set("sort_by", overrides.sort_by);
-    if (overrides.min_net_qty !== undefined) params.set("min_net_qty", overrides.min_net_qty);
-    if (overrides.exclude_self_trades !== undefined)
-      params.set("exclude_self_trades", overrides.exclude_self_trades);
-    if (overrides.limit !== undefined) params.set("limit", overrides.limit);
+    const params = new URLSearchParams();
+    if (symbol) params.set("symbol", symbol);
+    if (nextPreset) params.set("preset", nextPreset);
+
+    if (nextPreset === "custom") {
+      if (nextStart) params.set("start_date", nextStart);
+      if (nextEnd) params.set("end_date", nextEnd);
+    }
+
+    params.set(
+      "sort_by",
+      overrides.sortBy !== undefined ? overrides.sortBy : initialSortBy
+    );
+    params.set(
+      "min_net_qty",
+      overrides.minNetQty !== undefined ? overrides.minNetQty : initialMinNetQty
+    );
+    params.set(
+      "exclude_self_trades",
+      overrides.excludeSelfTrades !== undefined
+        ? overrides.excludeSelfTrades
+        : String(initialExcludeSelfTrades)
+    );
+    params.set(
+      "limit",
+      overrides.limit !== undefined ? overrides.limit : initialLimit
+    );
 
     return params.toString();
   };
 
-  const push = (query) => router.push(`/BrokerHoldings?${query}`);
-
-  const handleSearch = () => {
-    if (!searchSymbol.trim()) return;
-    push(buildQuery({ symbol: searchSymbol.trim().toUpperCase() }));
+  const push = (overrides = {}) => {
+    startTransition(() => {
+      router.push(`/BrokerHoldings?${buildQuery(overrides)}`);
+    });
   };
 
-  const clearSymbol = () => {
-    setSearchSymbol("");
-    push(buildQuery({ symbol: "" }));
+  const selectSymbol = (symbol) => {
+    const nextPreset =
+      activePreset === "custom"
+        ? startDate && endDate
+          ? "custom"
+          : "latest_30"
+        : activePreset;
+    push({ symbol, preset: nextPreset });
   };
 
-  // Debounced control changes, following the same pattern as TopStocksClient so
-  // dragging a date input does not fire a request per intermediate value.
-  const handleDebouncedChange = (field, value) => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      push(buildQuery({ [field]: value }));
-    }, 500);
+  const selectPreset = (value) => {
+    if (!initialSymbol) {
+      setPreset(value);
+      return;
+    }
+    setPreset(value);
+    setShowCustom(value === "custom");
+    if (value !== "custom") {
+      push({ preset: value, startDate: "", endDate: "" });
+    }
   };
 
-  const handleStartDateChange = (e) => {
-    setStartDate(e.target.value);
-    handleDebouncedChange("start_date", e.target.value);
+  const applyCustom = () => {
+    if (!startDate || !endDate) return;
+    setPreset("custom");
+    setShowCustom(true);
+    push({ preset: "custom", startDate, endDate });
   };
 
-  const handleEndDateChange = (e) => {
-    setEndDate(e.target.value);
-    handleDebouncedChange("end_date", e.target.value);
+  const resetAll = () => {
+    startTransition(() => router.push("/BrokerHoldings"));
   };
 
-  const clearDates = () => {
-    setStartDate("");
-    setEndDate("");
-    push(buildQuery({ start_date: "", end_date: "" }));
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setCopied(false);
+    }
   };
 
-  const handleSortByChange = (e) => push(buildQuery({ sort_by: e.target.value }));
-  const handleMinNetChange = (e) => push(buildQuery({ min_net_qty: e.target.value || "0" }));
-  const handleLimitChange = (e) => push(buildQuery({ limit: e.target.value }));
-  const handleSelfTradesChange = (e) =>
-    push(buildQuery({ exclude_self_trades: e.target.checked ? "true" : "false" }));
-
-  useEffect(() => {
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-  }, []);
-
-  // Client-side re-sorting of the returned rows. The server already orders by
-  // its own `sort_by`; this lets header clicks re-order without a round trip.
   const sortedBrokers = useMemo(() => {
     const rows = [...(data?.brokers || [])];
     const column = COLUMNS.find((c) => c.key === sortKey);
@@ -202,15 +292,60 @@ export default function BrokerHoldingsClient({
     }
   };
 
+  const exportCsv = () => {
+    if (!data || !sortedBrokers.length) return;
+    const header = [
+      "Broker",
+      "Bought Qty",
+      "Bought Amount",
+      "Sold Qty",
+      "Sold Amount",
+      "Net Qty",
+      "Est. Holding",
+      "Share %",
+      "Position",
+    ];
+    const rows = sortedBrokers.map((b) => [
+      b.broker,
+      b.bought_qty,
+      b.bought_amount,
+      b.sold_qty,
+      b.sold_amount,
+      b.net_qty,
+      b.estimated_holding_qty,
+      b.share_pct,
+      b.position,
+    ]);
+    const csv = [header, ...rows]
+      .map((row) =>
+        row
+          .map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`)
+          .join(",")
+      )
+      .join("\n");
+
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `broker-holdings-${data.symbol}-${data.date_range.start}-${data.date_range.end}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
   const summary = data?.summary;
   const coverage = data?.coverage;
   const baseline = data?.baseline;
-  const reliability = RELIABILITY_STYLE[baseline?.reliability] || RELIABILITY_STYLE.none;
+  const price = data?.price_context;
+  const reliability =
+    RELIABILITY_STYLE[baseline?.reliability] || RELIABILITY_STYLE.none;
   const truncated = summary && summary.brokers_matched > summary.brokers_reported;
+
+  const recentChips = recents.filter((symbol) => symbolMeta.has(symbol));
+  const suggestedChips = suggested.filter((symbol) => symbolMeta.has(symbol));
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex items-start justify-between flex-wrap gap-4">
         <div>
           <h1 className="text-3xl font-bold mb-1 flex items-center gap-2">
@@ -221,84 +356,79 @@ export default function BrokerHoldingsClient({
             Per-broker bought, sold and net activity from the NEPSE floorsheet
           </p>
         </div>
-        {data && !data.message && (
-          <span className={reliability.className}>{reliability.label}</span>
-        )}
+
+        <div className="flex items-center gap-2">
+          {data && !data.message && (
+            <span className={reliability.className}>{reliability.label}</span>
+          )}
+          <button
+            type="button"
+            onClick={copyLink}
+            className="btn-secondary flex items-center gap-2 text-sm"
+            title="Copy a link to this view"
+          >
+            <FiLink className="w-4 h-4" />
+            {copied ? "Copied" : "Copy link"}
+          </button>
+          <button
+            type="button"
+            onClick={resetAll}
+            className="btn-secondary flex items-center gap-2 text-sm"
+            title="Clear all filters"
+          >
+            <FiRefreshCw className="w-4 h-4" />
+            Reset
+          </button>
+        </div>
       </div>
 
       {/* Controls */}
       <div className="card p-4 space-y-4">
-        <div className="flex flex-wrap gap-4">
-          {/* Symbol */}
-          <div className="relative flex-1 min-w-[220px]">
-            <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--foreground-muted)]" />
-            <input
-              type="text"
-              placeholder="Symbol (e.g., KKHC, SIFC)"
-              aria-label="Stock symbol"
-              className="input-field pl-10 uppercase"
-              value={searchSymbol}
-              onChange={(e) => setSearchSymbol(e.target.value.toUpperCase())}
-              onKeyPress={(e) => e.key === "Enter" && handleSearch()}
-            />
-          </div>
-          <button onClick={handleSearch} className="btn-primary">
-            Load
-          </button>
-          {searchSymbol && (
-            <button onClick={clearSymbol} className="btn-secondary flex items-center gap-2">
+        <div className="flex flex-wrap gap-3 items-center">
+          <SymbolCombobox
+            symbols={symbols}
+            suggested={suggested}
+            value={initialSymbol}
+            onSelect={selectSymbol}
+            autoFocus={!initialSymbol}
+          />
+          {initialSymbol && (
+            <button
+              type="button"
+              onClick={resetAll}
+              className="btn-secondary flex items-center gap-2"
+            >
               <FiX className="w-4 h-4" />
               Clear
             </button>
           )}
         </div>
 
+        <DatePresets
+          preset={activePreset}
+          disabled={!initialSymbol}
+          showCustom={showCustom}
+          startDate={startDate}
+          endDate={endDate}
+          rangeLabel={rangeLabel}
+          onSelectPreset={selectPreset}
+          onToggleCustom={() => {
+            setShowCustom(true);
+            setPreset("custom");
+          }}
+          onStartChange={setStartDate}
+          onEndChange={setEndDate}
+          onApplyCustom={applyCustom}
+        />
+
         <div className="flex flex-wrap gap-4 items-end">
-          {/* Start date */}
-          <div className="flex-1 min-w-[180px]">
-            <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[var(--foreground-secondary)] mb-1">
-              <FiCalendar className="w-4 h-4" />
-              Start Date
-            </label>
-            <input
-              type="date"
-              aria-label="Start date"
-              value={startDate}
-              onChange={handleStartDateChange}
-              className="input-field"
-            />
-          </div>
-
-          {/* End date */}
-          <div className="flex-1 min-w-[180px]">
-            <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[var(--foreground-secondary)] mb-1">
-              <FiCalendar className="w-4 h-4" />
-              End Date
-            </label>
-            <input
-              type="date"
-              aria-label="End date"
-              value={endDate}
-              onChange={handleEndDateChange}
-              className="input-field"
-            />
-          </div>
-
-          {(startDate || endDate) && (
-            <button onClick={clearDates} className="btn-secondary flex items-center gap-2">
-              <FiX className="w-4 h-4" />
-              Use latest data
-            </button>
-          )}
-
-          {/* Sort by */}
           <div className="min-w-[170px]">
             <label className="block text-xs font-semibold uppercase tracking-wide text-[var(--foreground-secondary)] mb-1">
               Sort By
             </label>
             <select
               value={initialSortBy}
-              onChange={handleSortByChange}
+              onChange={(e) => push({ sortBy: e.target.value })}
               aria-label="Sort brokers by"
               className="input-field"
             >
@@ -310,7 +440,6 @@ export default function BrokerHoldingsClient({
             </select>
           </div>
 
-          {/* Min net qty */}
           <div className="min-w-[140px]">
             <label className="block text-xs font-semibold uppercase tracking-wide text-[var(--foreground-secondary)] mb-1">
               Min Net Qty
@@ -320,20 +449,19 @@ export default function BrokerHoldingsClient({
               min="0"
               step="100"
               value={initialMinNetQty}
-              onChange={handleMinNetChange}
+              onChange={(e) => push({ minNetQty: e.target.value || "0" })}
               aria-label="Minimum absolute net quantity"
               className="input-field number-mono"
             />
           </div>
 
-          {/* Limit */}
           <div className="min-w-[110px]">
             <label className="block text-xs font-semibold uppercase tracking-wide text-[var(--foreground-secondary)] mb-1">
               Show
             </label>
             <select
               value={initialLimit}
-              onChange={handleLimitChange}
+              onChange={(e) => push({ limit: e.target.value })}
               aria-label="Maximum brokers"
               className="input-field"
             >
@@ -344,21 +472,50 @@ export default function BrokerHoldingsClient({
               ))}
             </select>
           </div>
-        </div>
 
-        {/* Self trades */}
-        <label className="flex items-center gap-2 text-sm text-[var(--foreground-secondary)] cursor-pointer">
-          <input
-            type="checkbox"
-            checked={initialExcludeSelfTrades}
-            onChange={handleSelfTradesChange}
-            className="w-4 h-4"
-          />
-          Exclude self-trades (buyer = seller)
-        </label>
+          <label className="flex items-center gap-2 text-sm text-[var(--foreground-secondary)] cursor-pointer pb-2">
+            <input
+              type="checkbox"
+              checked={initialExcludeSelfTrades}
+              onChange={(e) =>
+                push({ excludeSelfTrades: e.target.checked ? "true" : "false" })
+              }
+              className="w-4 h-4"
+            />
+            Exclude self-trades
+          </label>
+        </div>
       </div>
 
-      {/* Error */}
+      {/* Empty state: no API call until a symbol is chosen. */}
+      {!initialSymbol && (
+        <div className="card p-8 space-y-6">
+          <div className="flex items-start gap-3">
+            <FiSearch className="w-6 h-6 mt-0.5 text-[var(--foreground-muted)]" />
+            <div>
+              <h2 className="text-lg font-semibold">Pick a stock to begin</h2>
+              <p className="text-sm text-[var(--foreground-secondary)]">
+                Type a symbol or company name above. Suggestions filter instantly —
+                nothing is queried until you pick a stock.
+              </p>
+            </div>
+          </div>
+
+          <SymbolChips
+            title="Recent"
+            items={recentChips}
+            meta={symbolMeta}
+            onSelect={selectSymbol}
+          />
+          <SymbolChips
+            title="Most active on the latest session"
+            items={suggestedChips}
+            meta={symbolMeta}
+            onSelect={selectSymbol}
+          />
+        </div>
+      )}
+
       {error && (
         <div
           className="card p-4 flex items-start gap-3"
@@ -391,13 +548,81 @@ export default function BrokerHoldingsClient({
       )}
 
       {data && !data.message && (
-        <>
-          {/* Coverage + reliability banner. This is the most important element on
-              the page: it is the honesty guarantee for the numbers below. */}
+        <div className={isPending ? "space-y-6 opacity-60 transition-opacity" : "space-y-6"}>
+          {/* Price strip */}
+          {price && (
+            <div className="card p-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-3">
+                <div className="flex items-baseline gap-3 flex-wrap">
+                  <span className="text-2xl font-bold number-mono">
+                    Rs. {formatAmount(price.close)}
+                  </span>
+                  {price.change !== null && (
+                    <span
+                      className={`text-sm font-semibold number-mono ${
+                        price.change >= 0 ? "price-up" : "price-down"
+                      }`}
+                    >
+                      {formatSigned(price.change)}
+                      {price.change_pct !== null ? ` (${price.change_pct}%)` : ""}
+                    </span>
+                  )}
+                  {price.stale && (
+                    <span className="alert-watch">Price as of {price.as_of}</span>
+                  )}
+                </div>
+                <span className="text-xs text-[var(--foreground-muted)] number-mono">
+                  Price data: {price.as_of}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mt-4 text-sm">
+                <div>
+                  <p className="text-[var(--foreground-muted)]">Open</p>
+                  <p className="number-mono">{formatAmount(price.open)}</p>
+                </div>
+                <div>
+                  <p className="text-[var(--foreground-muted)]">High</p>
+                  <p className="number-mono">{formatAmount(price.high)}</p>
+                </div>
+                <div>
+                  <p className="text-[var(--foreground-muted)]">Low</p>
+                  <p className="number-mono">{formatAmount(price.low)}</p>
+                </div>
+                <div>
+                  <p className="text-[var(--foreground-muted)]">Volume</p>
+                  <p className="number-mono">{formatNumber(price.volume)}</p>
+                </div>
+                <div>
+                  <p className="text-[var(--foreground-muted)]">Range return</p>
+                  <p
+                    className={`number-mono font-semibold ${
+                      (price.range?.return_pct || 0) >= 0 ? "price-up" : "price-down"
+                    }`}
+                  >
+                    {price.range?.return_pct !== null && price.range?.return_pct !== undefined
+                      ? `${price.range.return_pct}%`
+                      : "—"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[var(--foreground-muted)]">52-week</p>
+                  <p className="number-mono">
+                    {formatAmount(price.week52_low)} – {formatAmount(price.week52_high)}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Coverage + reliability banner */}
           <div
             className="card p-4"
             style={{
-              borderColor: coverage.coverage_pct < 100 ? "var(--color-warning)" : "var(--color-success)",
+              borderColor:
+                coverage.coverage_pct < 100
+                  ? "var(--color-warning)"
+                  : "var(--color-success)",
             }}
           >
             <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
@@ -409,6 +634,7 @@ export default function BrokerHoldingsClient({
               </div>
               <span className="text-sm number-mono text-[var(--foreground-secondary)]">
                 {data.date_range.start} → {data.date_range.end}
+                {data.preset_label ? ` · ${data.preset_label}` : ""}
               </span>
             </div>
 
@@ -435,8 +661,8 @@ export default function BrokerHoldingsClient({
 
             {baseline.description && (
               <p className="mt-3 text-xs text-[var(--foreground-muted)]">
-                * Est. Holding = prior history before {data?.date_range?.start} plus
-                net activity in range, as of {data?.date_range?.end}. It is a
+                * Est. Holding = prior history before {data.date_range.start} plus
+                net activity in range, as of {data.date_range.end}. It is a
                 cumulative position, not range-only activity, so a single-day range
                 still includes earlier days.
               </p>
@@ -487,16 +713,20 @@ export default function BrokerHoldingsClient({
             </div>
 
             <div className="stat-card">
-              <p className="stat-label">Market Net</p>
+              <p className="stat-label">Top {summary.top_n_count || 10} Net</p>
               <p
                 className={`stat-value number-mono ${
-                  summary.net_qty > 0 ? "price-up" : summary.net_qty < 0 ? "price-down" : ""
+                  summary.top_n_net > 0
+                    ? "price-up"
+                    : summary.top_n_net < 0
+                    ? "price-down"
+                    : ""
                 }`}
               >
-                {formatSigned(summary.net_qty)}
+                {formatSigned(summary.top_n_net)}
               </p>
               <p className="stat-change text-[var(--foreground-muted)]">
-                {summary.total_trades.toLocaleString("en-NP")} trades
+                Rs. {formatAmount(summary.turnover_amount)} turnover
               </p>
             </div>
 
@@ -560,26 +790,27 @@ export default function BrokerHoldingsClient({
             </div>
           </div>
 
-          {/* Chart */}
-          <div className="card p-6">
-            <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
-              <h2 className="text-lg font-semibold">Top 15 Brokers — Bought vs Sold</h2>
-              <span className="text-xs text-[var(--foreground-muted)]">
-                Self-trades {summary.self_trades_excluded ? "excluded" : "included"} (
-                {summary.self_trade_qty_pct}% of quantity)
-              </span>
-            </div>
-            <BrokerBarChart brokers={data.brokers} maxBrokers={15} />
-          </div>
+          {/* Charts */}
+          <BrokerNetChart brokers={data.brokers} priceContext={price} />
 
           {/* Table */}
           <div className="card p-0 overflow-hidden">
             <div className="px-6 pt-6 pb-4 flex items-center justify-between flex-wrap gap-2">
               <h2 className="text-lg font-semibold">Broker Breakdown</h2>
-              <span className="text-sm text-[var(--foreground-secondary)]">
-                Showing {data.brokers.length} of {summary.brokers_matched} brokers
-                {truncated ? " (sorted by server, limited)" : ""}
-              </span>
+              <div className="flex items-center gap-3">
+                <span className="text-sm text-[var(--foreground-secondary)]">
+                  Showing {data.brokers.length} of {summary.brokers_matched} brokers
+                  {truncated ? " (sorted by server, limited)" : ""}
+                </span>
+                <button
+                  type="button"
+                  onClick={exportCsv}
+                  className="btn-secondary flex items-center gap-2 text-sm"
+                >
+                  <FiDownload className="w-4 h-4" />
+                  CSV
+                </button>
+              </div>
             </div>
 
             <div className="overflow-x-auto">
@@ -617,130 +848,142 @@ export default function BrokerHoldingsClient({
                     );
                     return (
                       <Fragment key={b.broker}>
-                      <tr
-                        className="cursor-pointer"
-                        onClick={() => setExpandedBroker(isExpanded ? null : b.broker)}
-                      >
-                        <td>
-                          <span className="font-semibold number-mono">Broker {b.broker}</span>
-                          <p className="text-xs text-[var(--foreground-muted)]">
-                            {b.buy_count} buys · {b.sell_count} sells
-                          </p>
-                        </td>
-                        <td className="text-right number-mono price-up">
-                          {formatNumber(b.bought_qty)}
-                          <p className="text-xs text-[var(--foreground-muted)]">
-                            Rs. {formatAmount(b.bought_amount)}
-                          </p>
-                        </td>
-                        <td className="text-right number-mono price-down">
-                          {formatNumber(b.sold_qty)}
-                          <p className="text-xs text-[var(--foreground-muted)]">
-                            Rs. {formatAmount(b.sold_amount)}
-                          </p>
-                        </td>
-                        <td className="text-right">
-                          <span
-                            className={`font-semibold number-mono ${
-                              b.net_qty > 0 ? "price-up" : b.net_qty < 0 ? "price-down" : ""
-                            }`}
-                          >
-                            {formatSigned(b.net_qty)}
-                          </span>
-                        </td>
-                        <td className="text-right number-mono">
-                          {b.estimated_holding_qty !== null ? (
-                            <>
-                              {formatSigned(b.estimated_holding_qty)}
-                              <p className="text-xs text-[var(--foreground-muted)]">
-                                from {formatSigned(b.baseline_qty)}
-                              </p>
-                            </>
-                          ) : (
-                            <span
-                              className="text-[var(--foreground-muted)]"
-                              title="No floorsheet history exists before the start of this range"
-                            >
-                              n/a
+                        <tr
+                          className="cursor-pointer"
+                          onClick={() =>
+                            setExpandedBroker(isExpanded ? null : b.broker)
+                          }
+                        >
+                          <td>
+                            <span className="font-semibold number-mono">
+                              Broker {b.broker}
                             </span>
-                          )}
-                        </td>
-                        <td className="text-right">
-                          <div className="flex items-center justify-end gap-2">
-                            <div className="progress-bar w-16">
-                              <div
-                                className="progress-fill"
-                                style={{ width: `${Math.min(b.share_pct, 100)}%` }}
-                              />
-                            </div>
-                            <span className="number-mono text-xs w-12 text-right">
-                              {b.share_pct}%
-                            </span>
-                          </div>
-                        </td>
-                        <td>
-                          <span className={b.net_qty > 0 ? "badge-gain" : "badge-loss"}>
-                            {b.position === "ACCUMULATING" ? (
-                              <FiTrendingUp className="w-4 h-4" />
-                            ) : (
-                              <FiTrendingDown className="w-4 h-4" />
-                            )}
-                            {b.position === "ACCUMULATING" ? "Accum" : "Distrib"}
-                          </span>
-                        </td>
-                      </tr>
-
-                      {/* Per-broker daily drill-down */}
-                      {isExpanded && (
-                        <tr>
-                          <td
-                            colSpan={COLUMNS.length}
-                            className="bg-[var(--background-tertiary)]"
-                          >
-                            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--foreground-secondary)] mb-3">
-                              Broker {b.broker} — daily net quantity
+                            <p className="text-xs text-[var(--foreground-muted)]">
+                              {b.buy_count} buys · {b.sell_count} sells
                             </p>
-                            <div className="space-y-1 max-h-72 overflow-y-auto pr-2">
-                              {b.daily_net.map((point) => (
+                          </td>
+                          <td className="text-right number-mono price-up">
+                            {formatNumber(b.bought_qty)}
+                            <p className="text-xs text-[var(--foreground-muted)]">
+                              Rs. {formatAmount(b.bought_amount)}
+                            </p>
+                          </td>
+                          <td className="text-right number-mono price-down">
+                            {formatNumber(b.sold_qty)}
+                            <p className="text-xs text-[var(--foreground-muted)]">
+                              Rs. {formatAmount(b.sold_amount)}
+                            </p>
+                          </td>
+                          <td className="text-right">
+                            <span
+                              className={`font-semibold number-mono ${
+                                b.net_qty > 0
+                                  ? "price-up"
+                                  : b.net_qty < 0
+                                  ? "price-down"
+                                  : ""
+                              }`}
+                            >
+                              {formatSigned(b.net_qty)}
+                            </span>
+                          </td>
+                          <td className="text-right number-mono">
+                            {b.estimated_holding_qty !== null ? (
+                              <>
+                                {formatSigned(b.estimated_holding_qty)}
+                                <p className="text-xs text-[var(--foreground-muted)]">
+                                  from {formatSigned(b.baseline_qty)}
+                                </p>
+                              </>
+                            ) : (
+                              <span
+                                className="text-[var(--foreground-muted)]"
+                                title="No floorsheet history exists before the start of this range"
+                              >
+                                n/a
+                              </span>
+                            )}
+                          </td>
+                          <td className="text-right">
+                            <div className="flex items-center justify-end gap-2">
+                              <div className="progress-bar w-16">
                                 <div
-                                  key={point.date}
-                                  className="flex items-center gap-3 text-xs"
-                                >
-                                  <span className="number-mono w-24 shrink-0 text-[var(--foreground-secondary)]">
-                                    {point.date}
-                                  </span>
-                                  <div className="flex-1 flex items-center">
-                                    <div
-                                      className="h-2 rounded-full"
-                                      style={{
-                                        width: `${(Math.abs(point.net_qty) / maxAbsDay) * 100}%`,
-                                        marginLeft: point.net_qty < 0 ? "auto" : 0,
-                                        background:
-                                          point.net_qty > 0
-                                            ? "var(--color-success)"
-                                            : point.net_qty < 0
-                                            ? "var(--color-danger)"
-                                            : "var(--border-color)",
-                                      }}
-                                    />
-                                  </div>
-                                  <span
-                                    className={`number-mono w-24 shrink-0 text-right font-semibold ${
-                                      point.net_qty > 0
-                                        ? "price-up"
-                                        : point.net_qty < 0
-                                        ? "price-down"
-                                        : ""
-                                    }`}
-                                  >
-                                    {formatSigned(point.net_qty)}
-                                  </span>
-                                </div>
-                              ))}
+                                  className="progress-fill"
+                                  style={{ width: `${Math.min(b.share_pct, 100)}%` }}
+                                />
+                              </div>
+                              <span className="number-mono text-xs w-12 text-right">
+                                {b.share_pct}%
+                              </span>
                             </div>
                           </td>
+                          <td>
+                            <span
+                              className={
+                                b.net_qty > 0 ? "badge-gain" : "badge-loss"
+                              }
+                            >
+                              {b.position === "ACCUMULATING" ? (
+                                <FiTrendingUp className="w-4 h-4" />
+                              ) : (
+                                <FiTrendingDown className="w-4 h-4" />
+                              )}
+                              {b.position === "ACCUMULATING" ? "Accum" : "Distrib"}
+                            </span>
+                          </td>
                         </tr>
-                      )}
+
+                        {isExpanded && (
+                          <tr>
+                            <td
+                              colSpan={COLUMNS.length}
+                              className="bg-[var(--background-tertiary)]"
+                            >
+                              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--foreground-secondary)] mb-3">
+                                Broker {b.broker} — daily net quantity
+                              </p>
+                              <div className="space-y-1 max-h-72 overflow-y-auto pr-2">
+                                {b.daily_net.map((point) => (
+                                  <div
+                                    key={point.date}
+                                    className="flex items-center gap-3 text-xs"
+                                  >
+                                    <span className="number-mono w-24 shrink-0 text-[var(--foreground-secondary)]">
+                                      {point.date}
+                                    </span>
+                                    <div className="flex-1 flex items-center">
+                                      <div
+                                        className="h-2 rounded-full"
+                                        style={{
+                                          width: `${(Math.abs(point.net_qty) / maxAbsDay) * 100}%`,
+                                          marginLeft:
+                                            point.net_qty < 0 ? "auto" : 0,
+                                          background:
+                                            point.net_qty > 0
+                                              ? "var(--color-success)"
+                                              : point.net_qty < 0
+                                              ? "var(--color-danger)"
+                                              : "var(--border-color)",
+                                        }}
+                                      />
+                                    </div>
+                                    <span
+                                      className={`number-mono w-24 shrink-0 text-right font-semibold ${
+                                        point.net_qty > 0
+                                          ? "price-up"
+                                          : point.net_qty < 0
+                                          ? "price-down"
+                                          : ""
+                                      }`}
+                                    >
+                                      {formatSigned(point.net_qty)}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </td>
+                          </tr>
+                        )}
                       </Fragment>
                     );
                   })}
@@ -755,7 +998,6 @@ export default function BrokerHoldingsClient({
             )}
           </div>
 
-          {/* Notes */}
           {data.notes?.length > 0 && (
             <div className="card p-4 space-y-1">
               {data.notes.map((note, i) => (
@@ -769,7 +1011,7 @@ export default function BrokerHoldingsClient({
               ))}
             </div>
           )}
-        </>
+        </div>
       )}
     </div>
   );
