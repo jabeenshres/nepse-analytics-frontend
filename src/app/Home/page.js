@@ -20,7 +20,7 @@ export default async function Homee() {
   const requests = [
     axios.get(`${SERVER_BASE_URL}${stock_latest_endpoint}?gainer=1&page_size=5&stock_type=stock`, { headers, timeout: 8000 }),
     axios.get(`${SERVER_BASE_URL}${stock_latest_endpoint}?gainer=0&page_size=5&stock_type=stock`, { headers, timeout: 8000 }),
-    axios.get(`${SERVER_BASE_URL}${top_stocks_endpoint}?limit=6&min_score=40&stock_type=stock`, { headers, timeout: 8000 }),
+    axios.get(`${SERVER_BASE_URL}${top_stocks_endpoint}?limit=5&min_score=40&stock_type=stock`, { headers, timeout: 8000 }),
     axios.get(`${SERVER_BASE_URL}${indices_list_endpoint}`, { headers, timeout: 8000 }),
     axios.get(`${SERVER_BASE_URL}${indices_data_endpoint}?index_id=58&limit=1`, { headers, timeout: 8000 }),
   ];
