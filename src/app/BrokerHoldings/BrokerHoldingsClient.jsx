@@ -23,8 +23,8 @@ import {
   FiRefreshCw,
 } from "react-icons/fi";
 import dynamic from "next/dynamic";
-import SymbolCombobox from "./SymbolCombobox";
-import DatePresets from "./DatePresets";
+import SymbolCombobox from "@/components/SymbolPicker/SymbolCombobox";
+import DatePresets from "@/components/DatePresets/DatePresets";
 
 const BrokerBarChart = dynamic(
   () => import("../../components/BrokerBarChart/brokerBarChart"),

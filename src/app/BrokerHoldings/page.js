@@ -1,12 +1,9 @@
 import BrokerHoldingsClient from "./BrokerHoldingsClient";
 import { SERVER_BASE_URL } from "../config/constraints";
-import {
-  broker_holdings_endpoint,
-  stock_list_endpoint,
-  stock_symbols_endpoint,
-} from "../config/endpoint";
+import { broker_holdings_endpoint } from "../config/endpoint";
 import axios from "axios";
 import { requireFeature, authHeaders } from "@/app/lib/auth";
+import { fetchSymbolIndex } from "@/app/lib/symbols";
 
 const DEFAULT_PRESET = "latest_30";
 
@@ -27,58 +24,11 @@ export default async function BrokerHoldingsPage({ searchParams }) {
 
   // The full symbol index is fetched once and filtered in the browser. Typing
   // in the picker therefore makes no HTTP requests at all.
-  let symbols = [];
-  let suggested = [];
-  let symbolsError = "";
-  try {
-    const res = await axios.get(`${SERVER_BASE_URL}${stock_symbols_endpoint}`, {
-      headers,
-      timeout: 8000,
-    });
-    symbols = res.data?.symbols || [];
-    suggested = res.data?.suggested || [];
-  } catch (err) {
-    symbolsError =
-      "Symbol suggestions are unavailable right now. Type the exact symbol and press Enter.";
-    console.error(
-      "Error fetching symbol index:",
-      err.response?.status,
-      err.message
-    );
-  }
-
-  // Older backend deployments do not have /symbols/ yet. Fall back to the
-  // stock list endpoint so the picker still works while the API is upgraded.
-  if (!symbols.length) {
-    try {
-      const res = await axios.get(
-        `${SERVER_BASE_URL}${stock_list_endpoint}?page_size=1000&stock_type=all&include_data=false`,
-        { headers, timeout: 12000 }
-      );
-      const rows = res.data?.results || [];
-      symbols = rows.map((row) => ({
-        id: row.id,
-        symbol: row.symbol,
-        security_name: row.security_name,
-        stock_type: row.stock_type,
-      }));
-      if (symbols.length) {
-        symbolsError = "";
-        if (!suggested.length) {
-          suggested = symbols
-            .filter((item) => item.stock_type === "stock")
-            .slice(0, 6)
-            .map((item) => item.symbol);
-        }
-      }
-    } catch (fallbackError) {
-      console.error(
-        "Symbol index fallback failed:",
-        fallbackError.response?.status,
-        fallbackError.message
-      );
-    }
-  }
+  const {
+    symbols,
+    suggested,
+    error: symbolsError,
+  } = await fetchSymbolIndex(headers);
 
   const preset =
     presetParam || (startDate || endDate ? "custom" : DEFAULT_PRESET);
