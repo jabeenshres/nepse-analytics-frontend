@@ -1,6 +1,6 @@
-import BrokerHoldingsClient from "./BrokerHoldingsClient";
-import { SERVER_BASE_URL } from "../config/constraints";
-import { broker_holdings_endpoint } from "../config/endpoint";
+import BrokerHoldingsClient from "@/app/BrokerHoldings/BrokerHoldingsClient";
+import { SERVER_BASE_URL } from "@/app/config/constraints";
+import { broker_holdings_endpoint } from "@/app/config/endpoint";
 import axios from "axios";
 import { requireFeature, authHeaders } from "@/app/lib/auth";
 import { fetchSymbolIndex } from "@/app/lib/symbols";

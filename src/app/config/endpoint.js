@@ -94,6 +94,12 @@ export const floorsheet_scrape_endpoint = "api/stock-data/floorsheet/scrape/";
 // Get floorsheet data
 export const floorsheet_data_endpoint = "api/stock-data/floorsheet/data/";
 
+// Market-wide broker analytics
+export const broker_analytics_leaderboard_endpoint =
+  "api/stock-data/broker-analytics/leaderboard/";
+export const broker_analytics_detail_endpoint =
+  "api/stock-data/broker-analytics/detail/";
+
 // Floorsheet analysis
 export const floorsheet_analysis_endpoint = "api/stock-data/floorsheet/analysis/";
 
