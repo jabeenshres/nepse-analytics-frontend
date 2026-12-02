@@ -78,6 +78,8 @@ export default function BrokerAnalyticsClient({
   const [detailErrorState, setDetailErrorState] = useState(detailError || "");
   const [metric, setMetric] = useState(initialMetric);
   const detailRequest = useRef(null);
+  const leaderboardRef = useRef(null);
+  const detailColumnRef = useRef(null);
 
   useEffect(() => {
     setPreset(initialPreset);
@@ -94,6 +96,39 @@ export default function BrokerAnalyticsClient({
   useEffect(() => {
     return () => detailRequest.current?.abort();
   }, []);
+
+  // Match the leaderboard card height to the full right-hand detail column.
+  useEffect(() => {
+    const left = leaderboardRef.current;
+    const right = detailColumnRef.current;
+    if (!left || !right) return;
+
+    const media = window.matchMedia("(min-width: 1024px)");
+
+    const sync = () => {
+      if (!media.matches) {
+        left.style.height = "";
+        left.style.maxHeight = "";
+        return;
+      }
+      const height = right.getBoundingClientRect().height;
+      if (height > 0) {
+        left.style.height = `${height}px`;
+        left.style.maxHeight = `${height}px`;
+      }
+    };
+
+    sync();
+
+    const observer = new ResizeObserver(sync);
+    observer.observe(right);
+    media.addEventListener("change", sync);
+
+    return () => {
+      observer.disconnect();
+      media.removeEventListener("change", sync);
+    };
+  }, [leaderboard, detailData, detailState]);
 
   const loadDetail = async (broker, overrides = {}) => {
     if (!broker) return;
@@ -331,7 +366,10 @@ export default function BrokerAnalyticsClient({
         }
       >
         {/* Leaderboard */}
-        <div className="card p-0 overflow-hidden lg:col-span-3 flex flex-col max-h-[70vh] lg:max-h-[calc(100vh-11rem)] lg:sticky lg:top-4">
+        <div
+          ref={leaderboardRef}
+          className="card p-0 overflow-hidden lg:col-span-3 flex flex-col max-h-[70vh] lg:max-h-[calc(100vh-11rem)] lg:sticky lg:top-4"
+        >
           <div className="px-4 pt-3 pb-2 border-b border-[var(--border-color-light)] space-y-2">
             <div className="flex items-center justify-between gap-2">
               <div>
@@ -441,7 +479,7 @@ export default function BrokerAnalyticsClient({
         </div>
 
         {/* Detail */}
-        <div className="space-y-4 lg:col-span-2">
+        <div ref={detailColumnRef} className="space-y-4 lg:col-span-2">
           {!activeBroker && (
             <div className="card p-6 flex items-start gap-3">
               <FiInfo className="w-5 h-5 mt-0.5 shrink-0 text-[var(--foreground-secondary)]" />
