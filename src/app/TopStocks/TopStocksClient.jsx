@@ -269,8 +269,30 @@ export default function TopStocksClient({ topStocks, breakoutWatchlist, accumula
         </p>
       </div>
 
-      {/* Compact filters: date + security type + symbol search */}
+      {/* Compact filters: search first, then date + security type */}
       <div className="card p-3 space-y-2">
+        {/* Row 1: symbol search */}
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1">
+            <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--foreground-muted)]" />
+            <input
+              type="text"
+              placeholder="Search symbol (e.g. NABIL)"
+              className="input-field pl-9 py-1.5 text-sm uppercase"
+              value={searchSymbol}
+              onChange={(e) => setSearchSymbol(e.target.value.toUpperCase())}
+              onKeyPress={(e) => e.key === "Enter" && handleSearch()}
+            />
+          </div>
+          <button
+            onClick={handleSearch}
+            className="btn-primary px-3 py-1.5 text-sm"
+          >
+            Analyze
+          </button>
+        </div>
+
+        {/* Row 2: date + security type */}
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1.5">
             <FiCalendar className="w-4 h-4 text-[var(--foreground-muted)]" />
@@ -320,26 +342,6 @@ export default function TopStocksClient({ topStocks, breakoutWatchlist, accumula
                 {type.label}
               </button>
             ))}
-          </div>
-
-          <div className="flex items-center gap-2 flex-1 min-w-[220px]">
-            <div className="relative flex-1">
-              <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--foreground-muted)]" />
-              <input
-                type="text"
-                placeholder="Search symbol (e.g. NABIL)"
-                className="input-field pl-9 py-1.5 text-sm uppercase"
-                value={searchSymbol}
-                onChange={(e) => setSearchSymbol(e.target.value.toUpperCase())}
-                onKeyPress={(e) => e.key === "Enter" && handleSearch()}
-              />
-            </div>
-            <button
-              onClick={handleSearch}
-              className="btn-primary px-3 py-1.5 text-sm"
-            >
-              Analyze
-            </button>
           </div>
         </div>
 
