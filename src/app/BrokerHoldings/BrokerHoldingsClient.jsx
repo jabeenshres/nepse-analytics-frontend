@@ -36,6 +36,7 @@ const SORT_OPTIONS = [
   { value: "net", label: "Net quantity" },
   { value: "bought", label: "Quantity bought" },
   { value: "sold", label: "Quantity sold" },
+  { value: "self", label: "Self-trade quantity" },
   { value: "broker", label: "Broker number" },
 ];
 
@@ -85,6 +86,21 @@ const COLUMNS = [
   { key: "broker", label: "Broker", align: "left", sortValue: (b) => b.broker },
   { key: "bought_qty", label: "Bought Qty", align: "right", sortValue: (b) => b.bought_qty },
   { key: "sold_qty", label: "Sold Qty", align: "right", sortValue: (b) => b.sold_qty },
+  {
+    key: "self_trade_qty",
+    label: "Self Qty",
+    align: "right",
+    hint:
+      "Rows where buyer_broker == seller_broker. Always shown separately; " +
+      "whether they are included in Bought/Sold depends on the self-trade toggle.",
+    sortValue: (b) => b.self_trade_qty || 0,
+  },
+  {
+    key: "self_trade_pct",
+    label: "Self %",
+    align: "right",
+    sortValue: (b) => b.self_trade_pct || 0,
+  },
   {
     key: "avg_buy_rate",
     label: "Avg Buy",
@@ -372,6 +388,9 @@ export default function BrokerHoldingsClient({
       "Bought Amount",
       "Sold Qty",
       "Sold Amount",
+      "Self Qty",
+      "Self Amount",
+      "Self %",
       "Avg Buy",
       "Avg Sell",
       "LTP",
@@ -387,6 +406,9 @@ export default function BrokerHoldingsClient({
       b.bought_amount,
       b.sold_qty,
       b.sold_amount,
+      b.self_trade_qty,
+      b.self_trade_amount,
+      b.self_trade_pct,
       b.avg_buy_rate,
       b.avg_sell_rate,
       b.ltp,
@@ -809,7 +831,9 @@ export default function BrokerHoldingsClient({
               {
                 label: "Self-trade share",
                 value: `${summary.self_trade_qty_pct}%`,
-                sub: summary.self_trades_excluded ? "excluded" : "included",
+                sub: `${formatNumber(summary.self_trade_qty)} qty · ${
+                  summary.self_trades_excluded ? "excluded" : "included"
+                }`,
               },
             ]}
           />
@@ -905,6 +929,15 @@ export default function BrokerHoldingsClient({
                             </p>
                           </td>
                           <td className="text-right number-mono">
+                            {formatNumber(b.self_trade_qty)}
+                            <p className="text-xs text-[var(--foreground-muted)]">
+                              Rs. {formatAmount(b.self_trade_amount)}
+                            </p>
+                          </td>
+                          <td className="text-right number-mono">
+                            {b.self_trade_pct}%
+                          </td>
+                          <td className="text-right number-mono">
                             {formatAmount(b.avg_buy_rate)}
                           </td>
                           <td className="text-right number-mono">
@@ -973,15 +1006,23 @@ export default function BrokerHoldingsClient({
                           <td>
                             <span
                               className={
-                                b.net_qty > 0 ? "badge-gain" : "badge-loss"
+                                b.net_qty > 0
+                                  ? "badge-gain"
+                                  : b.net_qty < 0
+                                  ? "badge-loss"
+                                  : "signal-hold"
                               }
                             >
                               {b.position === "ACCUMULATING" ? (
                                 <FiTrendingUp className="w-4 h-4" />
-                              ) : (
+                              ) : b.position === "DISTRIBUTING" ? (
                                 <FiTrendingDown className="w-4 h-4" />
-                              )}
-                              {b.position === "ACCUMULATING" ? "Accum" : "Distrib"}
+                              ) : null}
+                              {b.position === "ACCUMULATING"
+                                ? "Accum"
+                                : b.position === "DISTRIBUTING"
+                                ? "Distrib"
+                                : "Neutral"}
                             </span>
                           </td>
                         </tr>

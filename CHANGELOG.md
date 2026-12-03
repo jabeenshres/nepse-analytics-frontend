@@ -1,5 +1,16 @@
 # Changelog — Phases 1–5
 
+## Broker Holdings self-trade visibility
+
+- Added **Self Qty** and **Self %** columns, with self-trade amount shown under
+  quantity.
+- Self-only brokers remain visible with zero bought/sold/net.
+- Added a **Self-trade quantity** sort option.
+- The self-trade KPI now shows the raw self-trade quantity.
+- Neutral brokers render as “Neutral” instead of incorrectly showing
+  “Distrib”.
+- CSV includes self-trade quantity, amount and percentage.
+
 ## New pages
 
 | Route | Description |
