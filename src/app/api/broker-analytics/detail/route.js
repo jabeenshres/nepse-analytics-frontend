@@ -9,6 +9,7 @@ const ALLOWED_PARAMS = [
   "end_date",
   "metric",
   "limit",
+  "exclude_self_trades",
 ];
 
 /**

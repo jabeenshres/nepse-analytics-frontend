@@ -12,8 +12,21 @@ import {
 import StatStrip from "@/components/StatStrip/StatStrip";
 import SectionHeader from "@/components/ui/SectionHeader";
 
-function Homedesign({ username, gainer, looser, topStocks, indices, nepseIndex }) {
+function Homedesign({ username, gainer, looser, topStocks, indices, nepseIndex, breadth, initialDate = "" }) {
   const router = useRouter();
+
+  const navigateDate = (date) => {
+    router.push(date ? `/?date=${encodeURIComponent(date)}` : "/");
+  };
+
+  const formatLargeNumber = (value) => {
+    if (value === null || value === undefined) return "—";
+    const num = Number(value);
+    if (num >= 1e9) return `${(num / 1e9).toFixed(2)}B`;
+    if (num >= 1e6) return `${(num / 1e6).toFixed(2)}M`;
+    if (num >= 1e3) return `${(num / 1e3).toFixed(2)}K`;
+    return num.toLocaleString("en-NP");
+  };
 
   const formatPrice = (price) => {
     if (!price) return "N/A";
@@ -82,14 +95,29 @@ function Homedesign({ username, gainer, looser, topStocks, indices, nepseIndex }
               Market trends, technical indicators and broker flow at a glance.
             </p>
           </div>
-          <Link
-            href="/Sharelist"
-            className="btn-primary inline-flex items-center gap-2"
-          >
-            <FiActivity className="w-4 h-4" />
-            View All Stocks
-            <FiArrowRight className="w-4 h-4" />
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="date"
+              value={initialDate}
+              max={new Date().toISOString().slice(0, 10)}
+              onChange={(e) => navigateDate(e.target.value)}
+              className="input-field w-40 text-sm"
+              aria-label="Market date"
+            />
+            {initialDate && (
+              <button type="button" onClick={() => navigateDate("")} className="btn-secondary btn-sm">
+                Latest
+              </button>
+            )}
+            <Link
+              href="/Sharelist"
+              className="btn-primary inline-flex items-center gap-2"
+            >
+              <FiActivity className="w-4 h-4" />
+              View All Stocks
+              <FiArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
         </div>
       </section>
 
@@ -120,6 +148,30 @@ function Homedesign({ username, gainer, looser, topStocks, indices, nepseIndex }
           },
         ]}
       />
+
+      {breadth && (
+        <section className="space-y-2">
+          <SectionHeader title="Market Breadth" />
+          <StatStrip
+            columns={5}
+            items={[
+              { label: "Advancers", value: breadth.advancers, tone: "up" },
+              { label: "Decliners", value: breadth.decliners, tone: "down" },
+              { label: "Unchanged", value: breadth.unchanged },
+              {
+                label: "Turnover",
+                value: `Rs. ${formatLargeNumber(breadth.total_turnover)}`,
+                sub: `${formatLargeNumber(breadth.total_volume)} volume`,
+              },
+              {
+                label: "Trades",
+                value: formatLargeNumber(breadth.total_trades),
+                sub: breadth.date,
+              },
+            ]}
+          />
+        </section>
+      )}
 
       {/* Top picks — compact list instead of large cards */}
       {topStocks?.stocks?.length > 0 && (

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   FiBarChart2,
   FiInfo,
@@ -15,6 +16,7 @@ import StatStrip from "@/components/StatStrip/StatStrip";
 import PageHeader from "@/components/ui/PageHeader";
 import ErrorBanner from "@/components/ui/ErrorBanner";
 import { useSymbolIndex } from "@/app/lib/useSymbolIndex";
+import { downloadCsv } from "@/app/lib/exportCsv";
 
 const RECENT_KEY = "nepse.floorsheet.recent";
 
@@ -61,11 +63,15 @@ function SymbolChips({ title, items, meta, onSelect }) {
 
 export default function FloorsheetClient({
   data,
+  analysis,
+  pairs,
   error,
   initialSymbol,
   initialPreset = "today",
   initialStartDate = "",
   initialEndDate = "",
+  initialBuyer = "",
+  initialSeller = "",
   initialPage = 1,
   initialPageSize = 100,
   pageSizes = [50, 100, 250, 500],
@@ -85,11 +91,23 @@ export default function FloorsheetClient({
   const [endDate, setEndDate] = useState(initialEndDate);
   const [recents, setRecents] = useState([]);
   const [copied, setCopied] = useState(false);
+  const [buyer, setBuyer] = useState(initialBuyer);
+  const [seller, setSeller] = useState(initialSeller);
+  const [sortKey, setSortKey] = useState("");
+  const [sortDir, setSortDir] = useState("desc");
 
   useEffect(() => {
     setPreset(initialPreset);
     if (initialPreset !== "custom") setShowCustom(false);
   }, [initialPreset]);
+
+  useEffect(() => {
+    setBuyer(initialBuyer);
+  }, [initialBuyer]);
+
+  useEffect(() => {
+    setSeller(initialSeller);
+  }, [initialSeller]);
 
   const symbolMeta = useMemo(
     () => new Map(symbols.map((item) => [item.symbol, item])),
@@ -127,6 +145,9 @@ export default function FloorsheetClient({
     const nextPage = overrides.page !== undefined ? overrides.page : initialPage;
     const nextSize =
       overrides.pageSize !== undefined ? overrides.pageSize : initialPageSize;
+    const nextBuyer = overrides.buyer !== undefined ? overrides.buyer : initialBuyer;
+    const nextSeller =
+      overrides.seller !== undefined ? overrides.seller : initialSeller;
 
     const params = new URLSearchParams();
     if (symbol) params.set("symbol", symbol);
@@ -135,6 +156,8 @@ export default function FloorsheetClient({
       if (nextStart) params.set("start_date", nextStart);
       if (nextEnd) params.set("end_date", nextEnd);
     }
+    if (nextBuyer) params.set("buyer", nextBuyer);
+    if (nextSeller) params.set("seller", nextSeller);
     params.set("page", String(nextPage));
     params.set("page_size", String(nextSize));
     return params.toString();
@@ -171,6 +194,16 @@ export default function FloorsheetClient({
     push({ preset: "custom", startDate, endDate, page: 1 });
   };
 
+  const applyBrokerFilters = () => {
+    push({ buyer: buyer.trim(), seller: seller.trim(), page: 1 });
+  };
+
+  const clearBrokerFilters = () => {
+    setBuyer("");
+    setSeller("");
+    push({ buyer: "", seller: "", page: 1 });
+  };
+
   const resetAll = () => {
     startTransition(() => router.push("/Floorsheet"));
   };
@@ -205,6 +238,27 @@ export default function FloorsheetClient({
     ? Math.min(data.page * data.page_size, data.count)
     : 0;
 
+  const sortedTransactions = useMemo(() => {
+    const rows = [...(data?.transactions || [])];
+    if (!sortKey) return rows;
+    rows.sort((a, b) => {
+      const av = a[sortKey];
+      const bv = b[sortKey];
+      if (av === bv) return 0;
+      return (av > bv ? 1 : -1) * (sortDir === "asc" ? 1 : -1);
+    });
+    return rows;
+  }, [data, sortKey, sortDir]);
+
+  const toggleSort = (key) => {
+    if (sortKey === key) {
+      setSortDir((current) => (current === "asc" ? "desc" : "asc"));
+    } else {
+      setSortKey(key);
+      setSortDir("desc");
+    }
+  };
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -213,6 +267,28 @@ export default function FloorsheetClient({
         subtitle="Day-wise NEPSE transactions for a stock"
         actions={
           <>
+            <button
+              type="button"
+              onClick={() =>
+                downloadCsv(
+                  `floorsheet-${data?.symbol || "data"}`,
+                  [
+                    { label: "Date", key: "transaction_date" },
+                    { label: "Txn", key: "transaction_no" },
+                    { label: "Buyer", key: "buyer_broker" },
+                    { label: "Seller", key: "seller_broker" },
+                    { label: "Quantity", key: "quantity" },
+                    { label: "Rate", key: "rate" },
+                    { label: "Amount", key: "amount" },
+                  ],
+                  data?.transactions || []
+                )
+              }
+              className="btn-secondary"
+              disabled={!data?.transactions?.length}
+            >
+              CSV
+            </button>
             <button type="button" onClick={copyLink} className="btn-secondary">
               <FiLink className="w-4 h-4" />
               {copied ? "Copied" : "Copy link"}
@@ -279,6 +355,45 @@ export default function FloorsheetClient({
             </label>
           }
         />
+
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="block">
+            <span className="label-caps mb-1 block">Buyer broker</span>
+            <input
+              type="number"
+              min="1"
+              placeholder="Any"
+              className="input-field w-32 number-mono"
+              value={buyer}
+              onChange={(e) => setBuyer(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && applyBrokerFilters()}
+            />
+          </label>
+          <label className="block">
+            <span className="label-caps mb-1 block">Seller broker</span>
+            <input
+              type="number"
+              min="1"
+              placeholder="Any"
+              className="input-field w-32 number-mono"
+              value={seller}
+              onChange={(e) => setSeller(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && applyBrokerFilters()}
+            />
+          </label>
+          <button type="button" onClick={applyBrokerFilters} className="btn-primary">
+            Apply brokers
+          </button>
+          {(initialBuyer || initialSeller) && (
+            <button
+              type="button"
+              onClick={clearBrokerFilters}
+              className="btn-secondary"
+            >
+              Clear brokers
+            </button>
+          )}
+        </div>
       </div>
 
       {!initialSymbol && (
@@ -366,6 +481,114 @@ export default function FloorsheetClient({
             />
           )}
 
+          {analysis?.large_block_trades && (
+            <div className="card overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-4 pt-5">
+                <div>
+                  <h2 className="section-title">Large Block Trades</h2>
+                  <p className="text-xs text-muted">
+                    Quantity ≥ {formatNumber(analysis.large_block_trades.threshold_quantity)}{" "}
+                    (5× the average trade in this range)
+                  </p>
+                </div>
+                <span className="text-xs number-mono text-[var(--foreground-secondary)]">
+                  {analysis.date_range?.start} → {analysis.date_range?.end}
+                </span>
+              </div>
+
+              {analysis.large_block_trades.trades?.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="table-modern">
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th className="text-right">Txn #</th>
+                        <th className="text-right">Buyer</th>
+                        <th className="text-right">Seller</th>
+                        <th className="text-right">Quantity</th>
+                        <th className="text-right">Rate</th>
+                        <th className="text-right">Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {analysis.large_block_trades.trades.map((row) => (
+                        <tr key={`${row.transaction_date}-${row.transaction_no}`}>
+                          <td className="number-mono">{row.transaction_date}</td>
+                          <td className="text-right number-mono">{row.transaction_no}</td>
+                          <td className="text-right number-mono">{row.buyer_broker}</td>
+                          <td className="text-right number-mono">{row.seller_broker}</td>
+                          <td className="text-right number-mono">
+                            {formatNumber(row.quantity)}
+                          </td>
+                          <td className="text-right number-mono">
+                            {formatAmount(row.rate)}
+                          </td>
+                          <td className="text-right number-mono">
+                            {formatAmount(row.amount)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="px-6 pb-6 text-sm text-muted">
+                  No trades in this range exceeded the large-block threshold.
+                </p>
+              )}
+            </div>
+          )}
+
+          {pairs?.pairs && (
+            <div className="card overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-4 pt-5">
+                <div>
+                  <h2 className="section-title">Broker Pairs</h2>
+                  <p className="text-xs text-muted">
+                    Top buyer/seller pairs by quantity · self-trades excluded
+                  </p>
+                </div>
+                <span className="text-xs number-mono text-[var(--foreground-secondary)]">
+                  {formatNumber(pairs.totals?.quantity)} qty · {formatNumber(pairs.totals?.trades)} trades
+                </span>
+              </div>
+              {pairs.pairs.length ? (
+                <div className="overflow-x-auto">
+                  <table className="table-modern">
+                    <thead>
+                      <tr>
+                        <th>Buyer</th>
+                        <th>Seller</th>
+                        <th className="text-right">Quantity</th>
+                        <th className="text-right">Amount</th>
+                        <th className="text-right">Trades</th>
+                        <th className="text-right">Share</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pairs.pairs.map((row) => (
+                        <tr key={`${row.buyer_broker}-${row.seller_broker}`}>
+                          <td className="number-mono">
+                            {pairs.broker_names?.[row.buyer_broker] || `Broker ${row.buyer_broker}`}
+                          </td>
+                          <td className="number-mono">
+                            {pairs.broker_names?.[row.seller_broker] || `Broker ${row.seller_broker}`}
+                          </td>
+                          <td className="text-right number-mono">{formatNumber(row.quantity)}</td>
+                          <td className="text-right number-mono">Rs. {formatAmount(row.amount)}</td>
+                          <td className="text-right number-mono">{formatNumber(row.trades)}</td>
+                          <td className="text-right number-mono">{row.share_pct}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="px-6 pb-6 text-sm text-muted">No broker pairs in this range.</p>
+              )}
+            </div>
+          )}
+
           <div className="card p-0 overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-4 pt-5">
               <h2 className="section-title">Transactions</h2>
@@ -382,19 +605,31 @@ export default function FloorsheetClient({
                     <th className="text-right">Txn #</th>
                     <th className="text-right">Buyer</th>
                     <th className="text-right">Seller</th>
-                    <th className="text-right">Quantity</th>
-                    <th className="text-right">Rate</th>
-                    <th className="text-right">Amount</th>
+                    <th className="text-right">
+                      <button type="button" onClick={() => toggleSort("quantity")} className="hover:text-[var(--foreground)]">Quantity</button>
+                    </th>
+                    <th className="text-right">
+                      <button type="button" onClick={() => toggleSort("rate")} className="hover:text-[var(--foreground)]">Rate</button>
+                    </th>
+                    <th className="text-right">
+                      <button type="button" onClick={() => toggleSort("amount")} className="hover:text-[var(--foreground)]">Amount</button>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
-                  {data.transactions.map((row) => (
+                  {sortedTransactions.map((row) => (
                     <tr key={`${row.transaction_date}-${row.transaction_no}`}>
                       <td className="number-mono">{row.transaction_date}</td>
                       <td className="text-right number-mono">{row.transaction_no}</td>
-                      <td className="text-right number-mono">{row.buyer_broker}</td>
                       <td className="text-right number-mono">
-                        {row.seller_broker}
+                        <Link href={`/BrokerAnalytics?broker=${row.buyer_broker}`} className="hover:underline">
+                          {row.buyer_broker}
+                        </Link>
+                      </td>
+                      <td className="text-right number-mono">
+                        <Link href={`/BrokerAnalytics?broker=${row.seller_broker}`} className="hover:underline">
+                          {row.seller_broker}
+                        </Link>
                         {row.buyer_broker === row.seller_broker && (
                           <span className="ml-2 badge-loss text-[10px] uppercase">
                             Self

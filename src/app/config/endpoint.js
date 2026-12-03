@@ -59,6 +59,9 @@ export const top_stocks_endpoint = "api/stock-data/analysis/top-stocks/";
 // Unusual activity detector
 export const unusual_activity_endpoint = "api/stock-data/analysis/unusual-activity/";
 
+// Volume spike detector
+export const volume_spikes_endpoint = "api/stock-data/analysis/volume-spikes/";
+
 // Accumulation alerts
 export const accumulation_alerts_endpoint = "api/stock-data/analysis/accumulation-alerts/";
 
@@ -80,6 +83,8 @@ export const trades_endpoint = "api/stock-data/trades/";
 
 // Portfolio performance
 export const portfolio_performance_endpoint = "api/stock-data/portfolio-performance/";
+export const watchlist_endpoint = "api/stock-data/watchlist/";
+export const watchlist_alerts_endpoint = "api/stock-data/watchlist-alerts/";
 
 // ============================================
 // FLOORSHEET DATA API ENDPOINTS
@@ -99,6 +104,27 @@ export const broker_analytics_leaderboard_endpoint =
   "api/stock-data/broker-analytics/leaderboard/";
 export const broker_analytics_detail_endpoint =
   "api/stock-data/broker-analytics/detail/";
+export const broker_analytics_streaks_endpoint =
+  "api/stock-data/broker-analytics/streaks/";
+export const broker_analytics_concentration_endpoint =
+  "api/stock-data/broker-analytics/concentration/";
+export const broker_analytics_stock_flow_endpoint =
+  "api/stock-data/broker-analytics/stock-flow/";
+export const broker_analytics_compare_endpoint =
+  "api/stock-data/broker-analytics/compare/";
+export const broker_analytics_pairs_endpoint =
+  "api/stock-data/broker-analytics/pairs/";
+export const broker_analytics_matrix_endpoint =
+  "api/stock-data/broker-analytics/matrix/";
+export const broker_analytics_market_share_endpoint =
+  "api/stock-data/broker-analytics/market-share/";
+export const broker_analytics_sector_flow_endpoint =
+  "api/stock-data/broker-analytics/sector-flow/";
+export const broker_analytics_brokers_endpoint =
+  "api/stock-data/broker-analytics/brokers/";
+export const self_trades_endpoint = "api/stock-data/floorsheet/self-trades/";
+export const market_breadth_endpoint = "api/stock-data/market-breadth/";
+export const stock_sectors_endpoint = "api/stock-data/sectors/";
 
 // Floorsheet analysis
 export const floorsheet_analysis_endpoint = "api/stock-data/floorsheet/analysis/";

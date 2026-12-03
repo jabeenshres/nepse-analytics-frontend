@@ -59,7 +59,8 @@ export default function IndicesClient({ indicesList, selectedAnalysis, compariso
   useEffect(() => {
     setAnalysisData(null);
     setTabError("");
-    if (activeTab === "details" && initialSelectedId) {
+    if (initialSelectedId) {
+      setActiveTab("details");
       loadAnalysis(initialSelectedId, true);
     }
     // The selected index comes from the URL; refetch when it changes.
@@ -156,7 +157,10 @@ export default function IndicesClient({ indicesList, selectedAnalysis, compariso
                   <div
                     key={index.index_id}
                     className="card-hover p-4 cursor-pointer"
-                    onClick={() => router.push(`/Indices?id=${index.index_id}`)}
+                    onClick={() => {
+                      setActiveTab("details");
+                      router.push(`/Indices?id=${index.index_id}`);
+                    }}
                   >
                     <p className="text-sm text-[var(--foreground-muted)] truncate mb-1">
                       {index.index_name?.replace(" Index", "").replace(" SubIndex", "")}

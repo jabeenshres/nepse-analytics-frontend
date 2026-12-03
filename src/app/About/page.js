@@ -11,8 +11,8 @@ async function About() {
     },
     {
       icon: FiCpu,
-      title: "AI-Powered Predictions",
-      description: "Advanced machine learning models including LSTM and Random Forest for accurate price predictions.",
+      title: "Deterministic Rules",
+      description: "Technical rules and floorsheet aggregation produce repeatable scores and signals without black-box models.",
     },
     {
       icon: FiBarChart2,
@@ -81,19 +81,19 @@ async function About() {
         <h2 className="section-title mb-5 text-center">Our Technology</h2>
         <div className="grid md:grid-cols-2 gap-6">
           <div>
-            <h3 className="section-title mb-2 text-accent">LSTM Neural Networks</h3>
+            <h3 className="section-title mb-2 text-accent">Floorsheet Aggregation</h3>
             <p className="text-sm text-secondary mb-4">
-              Long Short-Term Memory networks excel at capturing temporal patterns in stock data. 
-              They remember important information over long sequences, making them ideal for 
-              predicting market trends based on historical price movements.
+              Broker activity is aggregated directly from NEPSE floorsheet rows:
+              bought, sold, net quantity, cost basis and concentration. All
+              calculations are deterministic SQL/ORM queries.
             </p>
           </div>
           <div>
-            <h3 className="section-title mb-2 text-warning">Random Forest</h3>
+            <h3 className="section-title mb-2 text-warning">Technical Rules</h3>
             <p className="text-sm text-secondary mb-4">
-              Our Random Forest Regressor combines multiple decision trees to produce robust predictions. 
-              This ensemble method reduces overfitting and provides reliable forecasts by aggregating 
-              diverse model perspectives.
+              Moving averages, RSI, MACD, Bollinger Bands, volume ratios and
+              price levels are calculated with fixed rules. No machine-learning
+              forecast is shown in the product.
             </p>
           </div>
         </div>

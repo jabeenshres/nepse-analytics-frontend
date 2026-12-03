@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { FiFilter, FiTrendingUp, FiTrendingDown, FiActivity, FiBarChart2, FiSearch, FiRefreshCw } from "react-icons/fi";
 import PageHeader from "@/components/ui/PageHeader";
 import SecurityTypeFilter from "@/components/ui/SecurityTypeFilter";
+import { downloadCsv } from "@/app/lib/exportCsv";
 
 const STOCK_TYPES = [
   { value: "stock", label: "Stocks" },
@@ -12,12 +13,16 @@ const STOCK_TYPES = [
   { value: "all", label: "All Types" },
 ];
 
-export default function ScreenerClient({ screenerResults, initialType, initialMinPrice, initialMaxPrice, initialStockType = "stock" }) {
+export default function ScreenerClient({ screenerResults, initialType, initialMinPrice, initialMaxPrice, initialStockType = "stock", initialThreshold = "5", initialSector = "" }) {
   const router = useRouter();
   const [type, setType] = useState(initialType || "momentum");
   const [minPrice, setMinPrice] = useState(initialMinPrice || "");
   const [maxPrice, setMaxPrice] = useState(initialMaxPrice || "");
   const [stockType, setStockType] = useState(initialStockType);
+  const [threshold, setThreshold] = useState(initialThreshold || "5");
+  const [sector, setSector] = useState(initialSector || "");
+  const [sortKey, setSortKey] = useState("");
+  const [sortDir, setSortDir] = useState("desc");
   const [isPending, startTransition] = useTransition();
 
   const navigate = (url) => startTransition(() => router.push(url));
@@ -36,6 +41,8 @@ export default function ScreenerClient({ screenerResults, initialType, initialMi
     { id: "overbought", label: "Overbought", description: "Stocks with RSI > 70 and/or Stochastic > 80", icon: FiBarChart2 },
     { id: "volume_breakout", label: "Volume Breakout", description: "Stocks with volume > 2x average", icon: FiActivity },
     { id: "trend_following", label: "Trend Following", description: "Stocks in clear uptrend (price > SMA20 > SMA50)", icon: FiFilter },
+    { id: "near_52w_high", label: "Near 52W High", description: "Stocks within the selected % of their 52-week high", icon: FiTrendingUp },
+    { id: "near_52w_low", label: "Near 52W Low", description: "Stocks within the selected % of their 52-week low", icon: FiTrendingDown },
   ];
 
   const buildUrl = (updates = {}) => {
@@ -43,10 +50,13 @@ export default function ScreenerClient({ screenerResults, initialType, initialMi
     const finalStockType = updates.stockType !== undefined ? updates.stockType : stockType;
     const finalMinPrice = updates.minPrice !== undefined ? updates.minPrice : minPrice;
     const finalMaxPrice = updates.maxPrice !== undefined ? updates.maxPrice : maxPrice;
+    const finalThreshold = updates.threshold !== undefined ? updates.threshold : threshold;
+    const finalSector = updates.sector !== undefined ? updates.sector : sector;
     
-    let url = `/Screener?type=${finalType}&stock_type=${finalStockType}`;
+    let url = `/Screener?type=${finalType}&stock_type=${finalStockType}&threshold=${finalThreshold}`;
     if (finalMinPrice) url += `&min_price=${finalMinPrice}`;
     if (finalMaxPrice) url += `&max_price=${finalMaxPrice}`;
+    if (finalSector) url += `&sector=${finalSector}`;
     return url;
   };
 
@@ -69,7 +79,41 @@ export default function ScreenerClient({ screenerResults, initialType, initialMi
     setMinPrice("");
     setMaxPrice("");
     setStockType("stock");
+    setThreshold("5");
+    setSector("");
     navigate("/Screener?type=momentum&stock_type=stock");
+  };
+
+  const sortedResults = (() => {
+    const rows = [...(screenerResults?.results || [])];
+    if (!sortKey) return rows;
+    const keyMap = {
+      close: "close_price",
+      change: "change_percent",
+      volume: "volume",
+      ratio: "volume_ratio",
+      rsi: "rsi",
+      score: "score",
+    };
+    rows.sort((a, b) => {
+      const field = keyMap[sortKey];
+      const av = a[field];
+      const bv = b[field];
+      if (av === bv) return 0;
+      if (av === null || av === undefined) return 1;
+      if (bv === null || bv === undefined) return -1;
+      return (av > bv ? 1 : -1) * (sortDir === "asc" ? 1 : -1);
+    });
+    return rows;
+  })();
+
+  const toggleSort = (key) => {
+    if (sortKey === key) {
+      setSortDir((current) => (current === "asc" ? "desc" : "asc"));
+    } else {
+      setSortKey(key);
+      setSortDir("desc");
+    }
   };
 
   return (
@@ -82,6 +126,30 @@ export default function ScreenerClient({ screenerResults, initialType, initialMi
             ? "securities"
             : STOCK_TYPES.find((t) => t.value === stockType)?.label.toLowerCase()
         } by technical criteria and find trading opportunities`}
+        actions={
+          <button
+            className="btn-secondary"
+            disabled={!screenerResults?.results?.length}
+            onClick={() =>
+              downloadCsv(
+                `screener-${type}`,
+                [
+                  { label: "Symbol", key: "symbol" },
+                  { label: "Company", key: "security_name" },
+                  { label: "Close", key: "close_price" },
+                  { label: "Change %", key: "change_percent" },
+                  { label: "Volume", key: "volume" },
+                  { label: "Volume ratio", key: "volume_ratio" },
+                  { label: "RSI", key: "rsi" },
+                  { label: "Score", key: "score" },
+                ],
+                screenerResults.results
+              )
+            }
+          >
+            CSV
+          </button>
+        }
       />
 
       <div className="card-compact">
@@ -93,7 +161,7 @@ export default function ScreenerClient({ screenerResults, initialType, initialMi
       </div>
 
       {/* Screener Type Selection */}
-      <div className="grid md:grid-cols-5 gap-3">
+      <div className="grid md:grid-cols-4 xl:grid-cols-7 gap-3">
         {screenerTypes.map((screener) => {
           const Icon = screener.icon;
           const isActive = type === screener.id;
@@ -136,6 +204,27 @@ export default function ScreenerClient({ screenerResults, initialType, initialMi
               onChange={(e) => setMaxPrice(e.target.value)}
             />
           </div>
+          <div className="flex-1 min-w-[150px]">
+            <label className="mb-2 block label-caps">52W proximity %</label>
+            <input
+              type="number"
+              min="0.1"
+              max="50"
+              step="0.5"
+              className="input-field"
+              value={threshold}
+              onChange={(e) => setThreshold(e.target.value)}
+            />
+          </div>
+          <div className="flex-1 min-w-[150px]">
+            <label className="mb-2 block label-caps">Sector</label>
+            <input
+              className="input-field"
+              placeholder="Any"
+              value={sector}
+              onChange={(e) => setSector(e.target.value)}
+            />
+          </div>
           <button onClick={handleSearch} className="btn-primary flex items-center gap-2">
             <FiSearch className="w-4 h-4" />
             Apply Filters
@@ -169,18 +258,28 @@ export default function ScreenerClient({ screenerResults, initialType, initialMi
                 <th>Symbol</th>
                 <th>Company</th>
                 <th className="text-right">Close Price</th>
-                <th className="text-right">Change %</th>
-                <th className="text-right">Volume</th>
-                <th className="text-right">Vol Ratio</th>
-                <th className="text-right">RSI</th>
+                <th className="text-right">
+                  <button type="button" onClick={() => toggleSort("change")} className="hover:text-[var(--foreground)]">Change %</button>
+                </th>
+                <th className="text-right">
+                  <button type="button" onClick={() => toggleSort("volume")} className="hover:text-[var(--foreground)]">Volume</button>
+                </th>
+                <th className="text-right">
+                  <button type="button" onClick={() => toggleSort("ratio")} className="hover:text-[var(--foreground)]">Vol Ratio</button>
+                </th>
+                <th className="text-right">
+                  <button type="button" onClick={() => toggleSort("rsi")} className="hover:text-[var(--foreground)]">RSI</button>
+                </th>
                 <th className="text-right">SMA 20</th>
                 <th className="text-right">SMA 50</th>
-                <th className="text-right">Score</th>
+                <th className="text-right">
+                  <button type="button" onClick={() => toggleSort("score")} className="hover:text-[var(--foreground)]">Score</button>
+                </th>
               </tr>
             </thead>
             <tbody>
               {screenerResults?.results?.length > 0 ? (
-                screenerResults.results.map((stock, index) => (
+                sortedResults.map((stock, index) => (
                   <tr
                     key={stock.symbol}
                     className="cursor-pointer"

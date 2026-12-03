@@ -1,7 +1,8 @@
 import React from "react";
+import axios from "axios";
 import FetchTable from "./fetchtable";
 import { SERVER_BASE_URL } from "@/app/config/constraints";
-import { stock_latest_endpoint } from "../config/endpoint";
+import { stock_latest_endpoint, watchlist_endpoint } from "../config/endpoint";
 import Pagination from "@/components/Pagination/pagination";
 import { requireFeature, authHeaders } from "@/app/lib/auth";
 import { getMarketData } from "@/app/lib/marketData";
@@ -15,6 +16,7 @@ export default async function Sharelist({ searchParams }) {
   const page = parseInt(searchparam?.page || "1", 10);
   const date = searchparam?.date || "";
   const stockType = searchparam?.stock_type || "stock"; // Default to regular stocks
+  const sector = searchparam?.sector || "";
 
   let results = [];
   let count = 0;
@@ -27,6 +29,7 @@ export default async function Sharelist({ searchParams }) {
       if (search) url += `&search=${search}`;
       if (gainer) url += `&gainer=${gainer}`;
       if (date) url += `&date=${date}`;
+      if (sector) url += `&sector=${sector}`;
 
       return await getMarketData(url, headers, {
         ttl: date ? TTL.historical : TTL.market,
@@ -41,6 +44,20 @@ export default async function Sharelist({ searchParams }) {
     requireFeature("sharelist"),
     dataPromise,
   ]);
+
+  let watchlistIds = {};
+  try {
+    const watchlistResponse = await axios.get(
+      `${SERVER_BASE_URL}${watchlist_endpoint}?page_size=200`,
+      { headers, timeout: 8000 }
+    );
+    const entries = Array.isArray(watchlistResponse.data)
+      ? watchlistResponse.data
+      : watchlistResponse.data?.results || [];
+    watchlistIds = Object.fromEntries(entries.map((entry) => [entry.stock, entry.id]));
+  } catch (err) {
+    console.error("Error loading watchlist ids:", err.message);
+  }
 
   if (data) {
     results = data.results || [];
@@ -60,6 +77,8 @@ export default async function Sharelist({ searchParams }) {
         gainer={gainer} 
         date={date} 
         stockType={stockType}
+        sector={sector}
+        watchlistIds={watchlistIds}
       />
       {totalPages > 1 && (
         <Pagination currentPage={page} totalPages={totalPages} />

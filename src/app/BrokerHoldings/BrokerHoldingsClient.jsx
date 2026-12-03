@@ -3,6 +3,7 @@ import {
   useState,
   useEffect,
   useMemo,
+  useRef,
   useTransition,
   Fragment,
 } from "react";
@@ -60,10 +61,50 @@ const formatSigned = (value) => {
   return `${n > 0 ? "+" : ""}${n.toLocaleString("en-NP")}`;
 };
 
+function cumulativeHolding(dailyNet, baseline) {
+  let running = Number(baseline || 0);
+  const values = [running];
+  for (const point of dailyNet || []) {
+    running += Number(point.net_qty) || 0;
+    values.push(running);
+  }
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || 1;
+  const points = values
+    .map((value, index) => {
+      const x = values.length <= 1 ? 0 : (index / (values.length - 1)) * 100;
+      const y = 18 - ((value - min) / span) * 16;
+      return `${x.toFixed(2)},${y.toFixed(2)}`;
+    })
+    .join(" ");
+  return { points, start: values[0], end: values[values.length - 1] };
+}
+
 const COLUMNS = [
   { key: "broker", label: "Broker", align: "left", sortValue: (b) => b.broker },
   { key: "bought_qty", label: "Bought Qty", align: "right", sortValue: (b) => b.bought_qty },
   { key: "sold_qty", label: "Sold Qty", align: "right", sortValue: (b) => b.sold_qty },
+  {
+    key: "avg_buy_rate",
+    label: "Avg Buy",
+    align: "right",
+    sortValue: (b) => b.avg_buy_rate || 0,
+  },
+  {
+    key: "avg_sell_rate",
+    label: "Avg Sell",
+    align: "right",
+    sortValue: (b) => b.avg_sell_rate || 0,
+  },
+  { key: "ltp", label: "LTP", align: "right", sortValue: (b) => b.ltp || 0 },
+  {
+    key: "unrealized_pct",
+    label: "Unrealized %",
+    align: "right",
+    hint: "Estimated from the available broker history and the latest close.",
+    sortValue: (b) => b.unrealized_pct || 0,
+  },
   {
     key: "net_qty",
     label: "Net Qty",
@@ -155,6 +196,20 @@ export default function BrokerHoldingsClient({
   const [expandedBroker, setExpandedBroker] = useState(null);
   const [recents, setRecents] = useState([]);
   const [copied, setCopied] = useState(false);
+  const [minNetQty, setMinNetQty] = useState(initialMinNetQty);
+  const minNetQtyTimer = useRef(null);
+
+  // Keep local input state in sync after a server navigation.
+  useEffect(() => {
+    setMinNetQty(initialMinNetQty);
+  }, [initialMinNetQty]);
+
+  useEffect(
+    () => () => {
+      if (minNetQtyTimer.current) clearTimeout(minNetQtyTimer.current);
+    },
+    []
+  );
 
   const symbolMeta = useMemo(
     () => new Map(symbols.map((item) => [item.symbol, item])),
@@ -213,7 +268,7 @@ export default function BrokerHoldingsClient({
     );
     params.set(
       "min_net_qty",
-      overrides.minNetQty !== undefined ? overrides.minNetQty : initialMinNetQty
+      overrides.minNetQty !== undefined ? overrides.minNetQty : minNetQty
     );
     params.set(
       "exclude_self_trades",
@@ -233,6 +288,14 @@ export default function BrokerHoldingsClient({
     startTransition(() => {
       router.push(`/BrokerHoldings?${buildQuery(overrides)}`);
     });
+  };
+
+  const handleMinNetQtyChange = (value) => {
+    setMinNetQty(value);
+    if (minNetQtyTimer.current) clearTimeout(minNetQtyTimer.current);
+    minNetQtyTimer.current = setTimeout(() => {
+      push({ minNetQty: value || "0" });
+    }, 500);
   };
 
   const selectSymbol = (symbol) => {
@@ -309,6 +372,10 @@ export default function BrokerHoldingsClient({
       "Bought Amount",
       "Sold Qty",
       "Sold Amount",
+      "Avg Buy",
+      "Avg Sell",
+      "LTP",
+      "Unrealized %",
       "Net Qty",
       "Est. Holding",
       "Share %",
@@ -320,6 +387,10 @@ export default function BrokerHoldingsClient({
       b.bought_amount,
       b.sold_qty,
       b.sold_amount,
+      b.avg_buy_rate,
+      b.avg_sell_rate,
+      b.ltp,
+      b.unrealized_pct,
       b.net_qty,
       b.estimated_holding_qty,
       b.share_pct,
@@ -346,6 +417,7 @@ export default function BrokerHoldingsClient({
   const coverage = data?.coverage;
   const baseline = data?.baseline;
   const price = data?.price_context;
+  const brokerNames = data?.broker_names || {};
   const reliability =
     RELIABILITY_STYLE[baseline?.reliability] || RELIABILITY_STYLE.none;
   const truncated = summary && summary.brokers_matched > summary.brokers_reported;
@@ -471,8 +543,8 @@ export default function BrokerHoldingsClient({
                 type="number"
                 min="0"
                 step="100"
-                value={initialMinNetQty}
-                onChange={(e) => push({ minNetQty: e.target.value || "0" })}
+                value={minNetQty}
+                onChange={(e) => handleMinNetQtyChange(e.target.value)}
                 aria-label="Minimum absolute net quantity"
                 className="input-field number-mono"
               />
@@ -795,6 +867,10 @@ export default function BrokerHoldingsClient({
                       1,
                       ...b.daily_net.map((p) => Math.abs(p.net_qty))
                     );
+                    const cumulative = cumulativeHolding(
+                      b.daily_net,
+                      b.baseline_qty
+                    );
                     return (
                       <Fragment key={b.broker}>
                         <tr
@@ -807,6 +883,11 @@ export default function BrokerHoldingsClient({
                             <span className="font-semibold number-mono">
                               Broker {b.broker}
                             </span>
+                            {brokerNames[b.broker] && (
+                              <p className="max-w-[180px] truncate text-xs text-[var(--foreground-muted)]">
+                                {brokerNames[b.broker]}
+                              </p>
+                            )}
                             <p className="text-xs text-[var(--foreground-muted)]">
                               {b.buy_count} buys · {b.sell_count} sells
                             </p>
@@ -822,6 +903,29 @@ export default function BrokerHoldingsClient({
                             <p className="text-xs text-[var(--foreground-muted)]">
                               Rs. {formatAmount(b.sold_amount)}
                             </p>
+                          </td>
+                          <td className="text-right number-mono">
+                            {formatAmount(b.avg_buy_rate)}
+                          </td>
+                          <td className="text-right number-mono">
+                            {formatAmount(b.avg_sell_rate)}
+                          </td>
+                          <td className="text-right number-mono">
+                            {formatAmount(b.ltp)}
+                          </td>
+                          <td
+                            className={`text-right number-mono ${
+                              (b.unrealized_pct || 0) >= 0
+                                ? "price-up"
+                                : "price-down"
+                            }`}
+                          >
+                            {b.unrealized_pct === null ||
+                            b.unrealized_pct === undefined
+                              ? "—"
+                              : `${b.unrealized_pct >= 0 ? "+" : ""}${Number(
+                                  b.unrealized_pct
+                                ).toFixed(2)}%`}
                           </td>
                           <td className="text-right">
                             <span
@@ -891,6 +995,35 @@ export default function BrokerHoldingsClient({
                               <p className="text-xs font-semibold uppercase tracking-wide text-[var(--foreground-secondary)] mb-3">
                                 Broker {b.broker} — daily net quantity
                               </p>
+                              <div className="mb-3">
+                                <div className="flex items-center justify-between text-xs text-[var(--foreground-secondary)]">
+                                  <span>
+                                    Cumulative from baseline
+                                    {b.baseline_qty === null
+                                      ? " (no prior history)"
+                                      : ` ${formatSigned(b.baseline_qty)}`}
+                                  </span>
+                                  <span className="number-mono">
+                                    {formatSigned(cumulative.start)} →{" "}
+                                    {formatSigned(cumulative.end)}
+                                  </span>
+                                </div>
+                                <svg
+                                  viewBox="0 0 100 20"
+                                  className="mt-2 h-16 w-full"
+                                  preserveAspectRatio="none"
+                                  role="img"
+                                  aria-label={`Cumulative net quantity for broker ${b.broker}`}
+                                >
+                                  <polyline
+                                    points={cumulative.points}
+                                    fill="none"
+                                    stroke="var(--color-accent)"
+                                    strokeWidth="1.5"
+                                    vectorEffect="non-scaling-stroke"
+                                  />
+                                </svg>
+                              </div>
                               <div className="space-y-1 max-h-72 overflow-y-auto pr-2">
                                 {b.daily_net.map((point) => (
                                   <div

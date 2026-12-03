@@ -1,10 +1,10 @@
 import React from 'react'
 import Homee from './Home/page'
 
-async function page() {
+async function page({ searchParams }) {
   return (
     <div>
-      <Homee/>
+      <Homee searchParams={searchParams} />
     </div>
   )
 }

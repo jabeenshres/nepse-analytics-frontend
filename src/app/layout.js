@@ -22,7 +22,7 @@ const geistMono = localFont({
 
 export const metadata = {
   title: "Share Nepal - Stock Analysis Platform",
-  description: "Comprehensive Nepal Stock Exchange analysis, AI-powered predictions, and portfolio management",
+  description: "Comprehensive Nepal Stock Exchange analysis, floorsheet broker analytics, screeners and portfolio tracking.",
 };
 
 export default async function RootLayout({ children }) {

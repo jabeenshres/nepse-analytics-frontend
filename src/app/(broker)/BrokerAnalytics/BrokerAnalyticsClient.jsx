@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   FiActivity,
   FiInfo,
@@ -16,6 +18,16 @@ import StatStrip from "@/components/StatStrip/StatStrip";
 import BrokerNav from "@/components/BrokerNav/BrokerNav";
 import PageHeader from "@/components/ui/PageHeader";
 import ErrorBanner from "@/components/ui/ErrorBanner";
+import { downloadCsv } from "@/app/lib/exportCsv";
+
+const BrokerDailyFlowChart = dynamic(
+  () =>
+    import("@/components/BrokerDailyFlowChart/brokerDailyFlowChart"),
+  {
+    ssr: false,
+    loading: () => <div className="h-[260px] skeleton" />,
+  }
+);
 
 const formatNumber = (value) => {
   if (value === null || value === undefined) return "—";
@@ -62,6 +74,7 @@ export default function BrokerAnalyticsClient({
   initialSort = "turnover",
   initialMetric = "quantity",
   initialLimit = 10,
+  initialExcludeSelfTrades = true,
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -79,6 +92,9 @@ export default function BrokerAnalyticsClient({
   const [detailState, setDetailState] = useState("idle");
   const [detailErrorState, setDetailErrorState] = useState(detailError || "");
   const [metric, setMetric] = useState(initialMetric);
+  const [excludeSelfTrades, setExcludeSelfTrades] = useState(
+    initialExcludeSelfTrades
+  );
   const detailRequest = useRef(null);
   const leaderboardRef = useRef(null);
   const detailColumnRef = useRef(null);
@@ -87,6 +103,10 @@ export default function BrokerAnalyticsClient({
     setPreset(initialPreset);
     if (initialPreset !== "custom") setShowCustom(false);
   }, [initialPreset]);
+
+  useEffect(() => {
+    setExcludeSelfTrades(initialExcludeSelfTrades);
+  }, [initialExcludeSelfTrades]);
 
   useEffect(() => {
     setActiveBroker(initialBroker);
@@ -145,6 +165,10 @@ export default function BrokerAnalyticsClient({
       overrides.startDate !== undefined ? overrides.startDate : startDate;
     const nextEnd =
       overrides.endDate !== undefined ? overrides.endDate : endDate;
+    const nextExcludeSelfTrades =
+      overrides.excludeSelfTrades !== undefined
+        ? overrides.excludeSelfTrades
+        : excludeSelfTrades;
 
     setMetric(nextMetric);
     setActiveBroker(broker);
@@ -156,6 +180,7 @@ export default function BrokerAnalyticsClient({
       preset: nextPreset,
       metric: nextMetric,
       limit: String(initialLimit),
+      exclude_self_trades: nextExcludeSelfTrades ? "true" : "false",
     });
     if (nextPreset === "custom") {
       if (nextStart) params.set("start_date", nextStart);
@@ -177,6 +202,10 @@ export default function BrokerAnalyticsClient({
       const url = new URL(window.location.href);
       url.searchParams.set("broker", String(broker));
       url.searchParams.set("metric", nextMetric);
+      url.searchParams.set(
+        "exclude_self_trades",
+        nextExcludeSelfTrades ? "true" : "false"
+      );
       window.history.replaceState(null, "", url);
     } catch (err) {
       if (err.name !== "AbortError") {
@@ -197,10 +226,18 @@ export default function BrokerAnalyticsClient({
     const sort = overrides.sort !== undefined ? overrides.sort : initialSort;
     const nextMetric =
       overrides.metric !== undefined ? overrides.metric : metric;
+    const nextExcludeSelfTrades =
+      overrides.excludeSelfTrades !== undefined
+        ? overrides.excludeSelfTrades
+        : excludeSelfTrades;
 
     const params = new URLSearchParams();
     if (broker) params.set("broker", String(broker));
     if (nextPreset) params.set("preset", nextPreset);
+    params.set(
+      "exclude_self_trades",
+      nextExcludeSelfTrades ? "true" : "false"
+    );
     if (nextPreset === "custom") {
       if (nextStart) params.set("start_date", nextStart);
       if (nextEnd) params.set("end_date", nextEnd);
@@ -222,6 +259,10 @@ export default function BrokerAnalyticsClient({
   const selectMetric = (nextMetric) => {
     setMetric(nextMetric);
     loadDetail(activeBroker, { metric: nextMetric });
+  };
+  const toggleExcludeSelfTrades = (checked) => {
+    setExcludeSelfTrades(checked);
+    push({ excludeSelfTrades: checked });
   };
 
   const selectPreset = (value) => {
@@ -260,6 +301,7 @@ export default function BrokerAnalyticsClient({
     : "";
 
   const brokers = leaderboard?.brokers || [];
+  const brokerNames = detail?.broker_names || leaderboard?.broker_names || {};
   const filteredBrokers = brokerQuery.trim()
     ? brokers.filter((row) =>
         String(row.broker).includes(brokerQuery.trim())
@@ -311,20 +353,36 @@ export default function BrokerAnalyticsClient({
           onEndChange={setEndDate}
           onApplyCustom={applyCustom}
           trailing={
-            <label className="flex items-center gap-2 text-xs text-[var(--foreground-secondary)]">
-              Rank by
-              <select
-                value={initialSort}
-                onChange={(e) => selectSort(e.target.value)}
-                className="input-field py-1.5 text-xs w-36"
-              >
-                {SORTS.map((sort) => (
-                  <option key={sort.value} value={sort.value}>
-                    {sort.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="flex items-center gap-2 text-xs text-[var(--foreground-secondary)]">
+                Rank by
+                <select
+                  value={initialSort}
+                  onChange={(e) => selectSort(e.target.value)}
+                  className="input-field py-1.5 text-xs w-36"
+                >
+                  {SORTS.map((sort) => (
+                    <option key={sort.value} value={sort.value}>
+                      {sort.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex items-center gap-2 text-xs text-[var(--foreground-secondary)]">
+                <input
+                  type="checkbox"
+                  checked={excludeSelfTrades}
+                  onChange={(e) => toggleExcludeSelfTrades(e.target.checked)}
+                  className="h-4 w-4"
+                />
+                Exclude self-trades
+              </label>
+              <span className="text-[11px] text-[var(--foreground-muted)]">
+                {excludeSelfTrades
+                  ? "Self-trades excluded"
+                  : "Self-trades included"}
+              </span>
+            </div>
           }
         />
       </div>
@@ -356,6 +414,28 @@ export default function BrokerAnalyticsClient({
               <span className="text-[11px] text-[var(--foreground-muted)]">
                 Click a broker
               </span>
+              <button
+                type="button"
+                className="btn-secondary btn-sm"
+                disabled={!brokers.length}
+                onClick={() =>
+                  downloadCsv(
+                    "broker-leaderboard",
+                    [
+                      { label: "Rank", key: "rank" },
+                      { label: "Broker", key: "broker" },
+                      { label: "Bought qty", key: "bought_qty" },
+                      { label: "Sold qty", key: "sold_qty" },
+                      { label: "Net qty", key: "net_qty" },
+                      { label: "Turnover", key: "turnover" },
+                      { label: "Stocks", key: "stocks_traded" },
+                    ],
+                    brokers
+                  )
+                }
+              >
+                CSV
+              </button>
             </div>
 
             <div className="relative">
@@ -405,6 +485,11 @@ export default function BrokerAnalyticsClient({
                         <span className="font-semibold number-mono">
                           Broker {row.broker}
                         </span>
+                        {brokerNames[row.broker] && (
+                          <p className="max-w-[180px] truncate text-xs text-[var(--foreground-muted)]">
+                            {brokerNames[row.broker]}
+                          </p>
+                        )}
                       </td>
                       <td className="text-right number-mono">
                         {formatNumber(row.bought_qty)}
@@ -495,6 +580,11 @@ export default function BrokerAnalyticsClient({
                     {detailData.summary.net_qty >= 0 ? "Net buyer" : "Net seller"}
                   </span>
                 </div>
+                {brokerNames[detailData.broker] && (
+                  <p className="text-xs text-[var(--foreground-muted)] mt-1">
+                    {brokerNames[detailData.broker]}
+                  </p>
+                )}
                 <p className="text-xs text-[var(--foreground-muted)] mt-1">
                   {detailData.summary.stocks_traded} stocks ·{" "}
                   {detailData.summary.trades} trades
@@ -533,6 +623,22 @@ export default function BrokerAnalyticsClient({
                   },
                 ]}
               />
+
+              {detailData.daily?.length > 0 && (
+                <div className="card-compact">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="section-title">Daily net flow</h2>
+                    <span className="text-xs text-[var(--foreground-muted)]">
+                      Broker {detailData.broker} · {detailData.date_range?.start} →{" "}
+                      {detailData.date_range?.end} ·{" "}
+                      {detailData.exclude_self_trades
+                        ? "self-trades excluded"
+                        : "self-trades included"}
+                    </span>
+                  </div>
+                  <BrokerDailyFlowChart data={detailData.daily} />
+                </div>
+              )}
 
               <div className="card-compact">
                 <div className="flex items-center justify-between gap-2 mb-3">
@@ -590,9 +696,9 @@ export default function BrokerAnalyticsClient({
                       {(listRows || []).map((row) => (
                         <tr key={row.symbol}>
                           <td>
-                            <span className="font-semibold number-mono">
+                            <Link href={`/Sharelist/${row.symbol}`} className="font-semibold number-mono hover:underline">
                               {row.symbol}
-                            </span>
+                            </Link>
                             <p className="text-xs text-[var(--foreground-muted)] truncate max-w-[140px]">
                               {row.security_name}
                             </p>

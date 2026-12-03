@@ -6,6 +6,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import Tabs from "@/components/ui/Tabs";
 import SecurityTypeFilter from "@/components/ui/SecurityTypeFilter";
 import ErrorBanner from "@/components/ui/ErrorBanner";
+import { downloadCsv } from "@/app/lib/exportCsv";
 
 const STOCK_TYPES = [
   { value: "stock", label: "Stocks", color: "var(--color-accent)" },
@@ -68,6 +69,12 @@ export default function TopStocksClient({ topStocks, breakoutWatchlist, accumula
     setAlertsData(null);
     setTabError("");
   }, [initialStockType, initialDate]);
+
+  // The URL is the source of truth for the symbol search after a navigation
+  // (card click, back link, or shared link).
+  useEffect(() => {
+    setSearchSymbol(initialSymbol || "");
+  }, [initialSymbol]);
 
   const formatPrice = (price) => {
     if (!price) return "N/A";
@@ -317,6 +324,61 @@ export default function TopStocksClient({ topStocks, breakoutWatchlist, accumula
               </span>
             )}
           </>
+        }
+        actions={
+          <button
+            className="btn-secondary"
+            disabled={
+              activeTab === "top"
+                ? !topStocks?.stocks?.length
+                : activeTab === "breakout"
+                ? !breakoutData?.watchlist?.length
+                : !alertsData?.alerts?.length
+            }
+            onClick={() => {
+              if (activeTab === "top") {
+                downloadCsv(
+                  "top-stocks",
+                  [
+                    { label: "Symbol", key: "symbol" },
+                    { label: "Alert", key: "alert_level" },
+                    { label: "Price", key: "current_price" },
+                    { label: "Score", key: "combined_score" },
+                    { label: "Summary", key: "summary" },
+                  ],
+                  topStocks.stocks
+                );
+              } else if (activeTab === "breakout") {
+                downloadCsv(
+                  "breakout-watch",
+                  [
+                    { label: "Symbol", key: "symbol" },
+                    { label: "Price", key: "current_price" },
+                    { label: "Resistance", key: "resistance" },
+                    { label: "Support", key: "support" },
+                    { label: "Volume ratio", key: "volume_ratio" },
+                    { label: "Score", key: "breakout_score" },
+                  ],
+                  breakoutData.watchlist
+                );
+              } else {
+                downloadCsv(
+                  "accumulation-alerts",
+                  [
+                    { label: "Symbol", key: "symbol" },
+                    { label: "Alert", key: "alert_level" },
+                    { label: "Score", key: "score" },
+                    { label: "Volume ratio", key: "max_volume_ratio" },
+                    { label: "Unusual days", key: "unusual_days_count" },
+                    { label: "Message", key: "message" },
+                  ],
+                  alertsData.alerts
+                );
+              }
+            }}
+          >
+            CSV
+          </button>
         }
       />
 

@@ -12,6 +12,8 @@ export default async function ScreenerPage({ searchParams }) {
   const maxPrice = params?.max_price || "";
   const limit = params?.limit || "30";
   const stockType = params?.stock_type || "stock"; // Default to regular stocks
+  const threshold = params?.threshold || "5";
+  const sector = params?.sector || "";
 
   let screenerResults = { results: [] };
 
@@ -20,6 +22,8 @@ export default async function ScreenerPage({ searchParams }) {
       let url = `${SERVER_BASE_URL}${analysis_screener_endpoint}?type=${type}&limit=${limit}&stock_type=${stockType}`;
       if (minPrice) url += `&min_price=${minPrice}`;
       if (maxPrice) url += `&max_price=${maxPrice}`;
+      if (threshold) url += `&threshold=${threshold}`;
+      if (sector) url += `&sector=${sector}`;
 
       return await getMarketData(url, headers);
     } catch (err) {
@@ -42,6 +46,8 @@ export default async function ScreenerPage({ searchParams }) {
       initialMinPrice={minPrice}
       initialMaxPrice={maxPrice}
       initialStockType={stockType}
+      initialThreshold={threshold}
+      initialSector={sector}
     />
   );
 }

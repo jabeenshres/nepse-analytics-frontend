@@ -11,7 +11,12 @@ export const metadata = {
 export default async function ProfilePage() {
   const me = await requireAuth();
 
-  const featureLabels = new Map(FEATURES.map((item) => [item.key, item.label]));
+  const featureLabels = new Map();
+  for (const item of FEATURES) {
+    if (!featureLabels.has(item.key)) {
+      featureLabels.set(item.key, item.label);
+    }
+  }
   const features = [...(me.features || [])].sort();
 
   return (

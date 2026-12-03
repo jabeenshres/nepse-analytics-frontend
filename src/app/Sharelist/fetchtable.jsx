@@ -1,9 +1,10 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { FiSearch, FiTrendingUp, FiTrendingDown, FiCalendar, FiFilter, FiX } from "react-icons/fi";
+import { FiSearch, FiTrendingUp, FiTrendingDown, FiCalendar, FiFilter, FiX, FiStar } from "react-icons/fi";
 import PageHeader from "@/components/ui/PageHeader";
 import SecurityTypeFilter from "@/components/ui/SecurityTypeFilter";
+import { downloadCsv } from "@/app/lib/exportCsv";
 
 const STOCK_TYPES = [
   { value: "stock", label: "Stocks" },
@@ -18,12 +19,18 @@ export default function FetchTable({
   gainer: initialGainer,
   date: initialDate,
   stockType: initialStockType = "stock",
+  sector: initialSector = "",
+  watchlistIds: initialWatchlistIds = {},
 }) {
   const [searchTerm, setSearchTerm] = useState(initialSearchTerm || "");
   const [gainer, setGainer] = useState(initialGainer === "1");
   const [isChecklistChecked, setIsChecklistChecked] = useState(initialGainer === "1" || initialGainer === "0");
   const [selectedDate, setSelectedDate] = useState(initialDate || "");
   const [stockType, setStockType] = useState(initialStockType);
+  const [sector, setSector] = useState(initialSector);
+  const [watchlist, setWatchlist] = useState(initialWatchlistIds || {});
+  const [sortKey, setSortKey] = useState("");
+  const [sortDir, setSortDir] = useState("desc");
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -36,12 +43,14 @@ export default function FetchTable({
     const finalSearch = updates.search !== undefined ? updates.search : searchTerm;
     const finalDate = updates.date !== undefined ? updates.date : selectedDate;
     const finalGainer = updates.gainer !== undefined ? updates.gainer : (isChecklistChecked ? (gainer ? "1" : "0") : "");
+    const finalSector = updates.sector !== undefined ? updates.sector : sector;
     
     if (finalStockType && finalStockType !== "stock") params.set("stock_type", finalStockType);
     if (finalStockType === "stock") params.set("stock_type", "stock"); // Always include for stocks too
     if (finalSearch) params.set("search", finalSearch);
     if (finalDate) params.set("date", finalDate);
     if (finalGainer) params.set("gainer", finalGainer);
+    if (finalSector) params.set("sector", finalSector);
     
     return params.toString();
   };
@@ -92,6 +101,7 @@ export default function FetchTable({
     setGainer(false);
     setIsChecklistChecked(false);
     setStockType("stock");
+    setSector("");
     navigate("/Sharelist?stock_type=stock");
   };
 
@@ -119,6 +129,59 @@ export default function FetchTable({
 
   const hasFilters = searchTerm || selectedDate || isChecklistChecked || stockType !== "stock";
 
+  const sortedDatas = (() => {
+    const rows = [...(datas || [])];
+    if (!sortKey) return rows;
+    const value = (row) => {
+      if (sortKey === "symbol") return row.symbol || "";
+      if (sortKey === "close") return Number(row.data?.[0]?.close_price || 0);
+      return Number(row.percentage_change ?? row.data?.[0]?.percentage_change ?? 0);
+    };
+    rows.sort((a, b) => {
+      const av = value(a);
+      const bv = value(b);
+      if (av === bv) return 0;
+      return (av > bv ? 1 : -1) * (sortDir === "asc" ? 1 : -1);
+    });
+    return rows;
+  })();
+
+  const toggleSort = (key) => {
+    if (sortKey === key) {
+      setSortDir((current) => (current === "asc" ? "desc" : "asc"));
+    } else {
+      setSortKey(key);
+      setSortDir("desc");
+    }
+  };
+
+  const toggleWatchlist = async (stockId, event) => {
+    event.stopPropagation();
+    const existing = watchlist[stockId];
+    try {
+      if (existing) {
+        const response = await fetch(`/api/watchlist/${existing}`, { method: "DELETE" });
+        if (!response.ok) throw new Error("Could not remove from watchlist.");
+        setWatchlist((current) => {
+          const next = { ...current };
+          delete next[stockId];
+          return next;
+        });
+      } else {
+        const response = await fetch("/api/watchlist", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ stock: stockId }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Could not add to watchlist.");
+        setWatchlist((current) => ({ ...current, [stockId]: data.id }));
+      }
+    } catch (err) {
+      console.error(err.message);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -128,6 +191,31 @@ export default function FetchTable({
             ? "all securities"
             : STOCK_TYPES.find((t) => t.value === stockType)?.label.toLowerCase()
         } on Nepal Stock Exchange`}
+        actions={
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={!datas?.length}
+            onClick={() =>
+              downloadCsv(
+                "stock-prices",
+                [
+                  { label: "Symbol", key: "symbol" },
+                  { label: "Company", key: "security_name" },
+                  { label: "Open", value: (row) => row.data?.[0]?.open_price },
+                  { label: "High", value: (row) => row.data?.[0]?.high_price },
+                  { label: "Low", value: (row) => row.data?.[0]?.low_price },
+                  { label: "Close", value: (row) => row.data?.[0]?.close_price },
+                  { label: "LTP", value: (row) => row.data?.[0]?.last_updated_price },
+                  { label: "Change %", key: "percentage_change" },
+                ],
+                datas
+              )
+            }
+          >
+            CSV
+          </button>
+        }
       />
 
       {/* Security type */}
@@ -163,6 +251,18 @@ export default function FetchTable({
               value={selectedDate}
               onChange={handleDateChange}
               className="input-field pl-10 w-44"
+            />
+          </div>
+
+          <div className="relative">
+            <FiFilter className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--foreground-muted)]" />
+            <input
+              type="text"
+              placeholder="Sector"
+              className="input-field pl-10 w-40"
+              value={sector}
+              onChange={(e) => setSector(e.target.value)}
+              onKeyPress={handleKeyPress}
             />
           </div>
 
@@ -225,19 +325,28 @@ export default function FetchTable({
           <table className="table-modern">
             <thead>
               <tr>
+                <th aria-label="Watchlist" />
                 <th>Symbol</th>
                 <th>Company Name</th>
                 <th className="text-right">Open</th>
                 <th className="text-right">High</th>
                 <th className="text-right">Low</th>
-                <th className="text-right">Close</th>
+                <th className="text-right">
+                  <button type="button" onClick={() => toggleSort("close")} className="hover:text-[var(--foreground)]">
+                    Close {sortKey === "close" ? (sortDir === "asc" ? "▲" : "▼") : ""}
+                  </button>
+                </th>
                 <th className="text-right">LTP</th>
-                <th className="text-right">Change</th>
+                <th className="text-right">
+                  <button type="button" onClick={() => toggleSort("change")} className="hover:text-[var(--foreground)]">
+                    Change {sortKey === "change" ? (sortDir === "asc" ? "▲" : "▼") : ""}
+                  </button>
+                </th>
               </tr>
             </thead>
             <tbody>
               {datas?.length > 0 ? (
-                datas.map((stock, index) => {
+                sortedDatas.map((stock, index) => {
                   const data = stock.data?.[0];
                   // Use percentage_change from API (preferred) or calculate from data
                   const change = stock.percentage_change ?? data?.percentage_change ?? calculateChange(data);
@@ -250,6 +359,16 @@ export default function FetchTable({
                       onClick={() => navigate(`/Sharelist/${stock.id}`)}
                       style={{ animationDelay: `${index * 20}ms` }}
                     >
+                      <td>
+                        <button
+                          type="button"
+                          onClick={(event) => toggleWatchlist(stock.id, event)}
+                          className={`btn-icon ${watchlist[stock.id] ? "text-[var(--color-warning)]" : "text-[var(--foreground-muted)]"}`}
+                          aria-label={watchlist[stock.id] ? `Remove ${stock.symbol} from watchlist` : `Add ${stock.symbol} to watchlist`}
+                        >
+                          <FiStar className="h-4 w-4" fill={watchlist[stock.id] ? "currentColor" : "none"} />
+                        </button>
+                      </td>
                       <td>
                         <span className="font-semibold">{stock.symbol}</span>
                       </td>
@@ -278,7 +397,7 @@ export default function FetchTable({
                 })
               ) : (
                 <tr>
-                  <td colSpan={8} className="text-center py-12">
+                  <td colSpan={9} className="text-center py-12">
                     <FiSearch className="w-12 h-12 mx-auto mb-4 text-[var(--foreground-muted)]" />
                     <h3 className="text-lg font-semibold mb-2">No Results Found</h3>
                     <p className="text-[var(--foreground-muted)]">

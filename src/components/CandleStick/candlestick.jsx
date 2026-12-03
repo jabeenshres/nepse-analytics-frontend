@@ -51,27 +51,31 @@ const CandlestickChart = ({ data = [] }) => {
       wickDownColor: palette.danger,
     });
 
-    const points = data
-      .map((item) => {
-        const time = item.x instanceof Date
-          ? item.x.toISOString().slice(0, 10)
-          : String(item.x).slice(0, 10);
-        const [open, high, low, close] = item.y || [];
-        if (
-          !/^\d{4}-\d{2}-\d{2}$/.test(time) ||
-          [open, high, low, close].some((value) => !Number.isFinite(Number(value)))
-        ) {
-          return null;
-        }
-        return {
-          time,
-          open: Number(open),
-          high: Number(high),
-          low: Number(low),
-          close: Number(close),
-        };
-      })
-      .filter(Boolean);
+    const byTime = new Map();
+
+    for (const item of data) {
+      const time = item.x instanceof Date
+        ? item.x.toISOString().slice(0, 10)
+        : String(item.x).slice(0, 10);
+      const [open, high, low, close] = item.y || [];
+      if (
+        !/^\d{4}-\d{2}-\d{2}$/.test(time) ||
+        [open, high, low, close].some((value) => !Number.isFinite(Number(value)))
+      ) {
+        continue;
+      }
+      byTime.set(time, {
+        time,
+        open: Number(open),
+        high: Number(high),
+        low: Number(low),
+        close: Number(close),
+      });
+    }
+
+    const points = [...byTime.values()].sort((a, b) =>
+      a.time.localeCompare(b.time)
+    );
 
     series.setData(points);
     chart.timeScale().fitContent();

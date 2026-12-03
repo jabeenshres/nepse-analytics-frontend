@@ -20,6 +20,7 @@ export default async function BrokerAnalyticsPage({ searchParams }) {
   const endDate = params?.end_date || "";
   const sortBy = params?.sort || DEFAULT_SORT;
   const metric = params?.metric || DEFAULT_METRIC;
+  const excludeSelfTrades = params?.exclude_self_trades || "true";
 
   const preset =
     presetParam || (startDate || endDate ? "custom" : DEFAULT_PRESET);
@@ -33,6 +34,10 @@ export default async function BrokerAnalyticsPage({ searchParams }) {
   const buildQuery = (extra = {}) => {
     const query = new URLSearchParams();
     query.set("preset", preset);
+    query.set(
+      "exclude_self_trades",
+      excludeSelfTrades !== "false" ? "true" : "false"
+    );
     if (preset === "custom") {
       if (startDate) query.set("start_date", startDate);
       if (endDate) query.set("end_date", endDate);
@@ -130,6 +135,7 @@ export default async function BrokerAnalyticsPage({ searchParams }) {
       initialSort={sortBy}
       initialMetric={metric}
       initialLimit={detailLimit}
+      initialExcludeSelfTrades={excludeSelfTrades !== "false"}
     />
   );
 }
