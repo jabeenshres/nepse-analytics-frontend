@@ -1,10 +1,11 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { FiZap, FiTarget, FiTrendingUp, FiActivity, FiSearch, FiArrowRight, FiAlertCircle, FiX, FiCalendar } from "react-icons/fi";
 import PageHeader from "@/components/ui/PageHeader";
 import Tabs from "@/components/ui/Tabs";
 import SecurityTypeFilter from "@/components/ui/SecurityTypeFilter";
+import ErrorBanner from "@/components/ui/ErrorBanner";
 
 const STOCK_TYPES = [
   { value: "stock", label: "Stocks", color: "var(--color-accent)" },
@@ -15,10 +16,58 @@ const STOCK_TYPES = [
 
 export default function TopStocksClient({ topStocks, breakoutWatchlist, accumulationAlerts, singleStock, initialSymbol, initialStockType = "stock", initialDate = "" }) {
   const router = useRouter();
+  const [isPending, startTransition] = useTransition();
   const [searchSymbol, setSearchSymbol] = useState(initialSymbol || "");
   const [activeTab, setActiveTab] = useState("top");
   const [stockType, setStockType] = useState(initialStockType);
   const [analysisDate, setAnalysisDate] = useState(initialDate || "");
+  const [breakoutData, setBreakoutData] = useState(breakoutWatchlist || null);
+  const [alertsData, setAlertsData] = useState(accumulationAlerts || null);
+  const [tabLoading, setTabLoading] = useState("");
+  const [tabError, setTabError] = useState("");
+
+  const navigate = (url) => startTransition(() => router.push(url));
+
+  const loadActivity = async (kind) => {
+    if (kind === "breakout" && breakoutData) return;
+    if (kind === "accumulation" && alertsData) return;
+
+    setTabLoading(kind);
+    setTabError("");
+
+    try {
+      const params = new URLSearchParams({ stock_type: stockType });
+      if (analysisDate) params.set("date", analysisDate);
+      const response = await fetch(
+        `/api/top-stocks/${kind}?${params.toString()}`
+      );
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.error || "Could not load this list.");
+      }
+      if (kind === "breakout") setBreakoutData(data);
+      else setAlertsData(data);
+    } catch (error) {
+      setTabError(error.message);
+    } finally {
+      setTabLoading("");
+    }
+  };
+
+  const selectTab = (tab) => {
+    setActiveTab(tab);
+    setTabError("");
+    if (tab === "breakout") loadActivity("breakout");
+    if (tab === "accumulation") loadActivity("accumulation");
+  };
+
+  useEffect(() => {
+    setStockType(initialStockType);
+    setAnalysisDate(initialDate || "");
+    setBreakoutData(null);
+    setAlertsData(null);
+    setTabError("");
+  }, [initialStockType, initialDate]);
 
   const formatPrice = (price) => {
     if (!price) return "N/A";
@@ -56,14 +105,16 @@ export default function TopStocksClient({ topStocks, breakoutWatchlist, accumula
   const handleSearch = () => {
     if (searchSymbol.trim()) {
       const query = buildQueryString({ symbol: searchSymbol.trim().toUpperCase() });
-      router.push(`/TopStocks?${query}`);
+      navigate(`/TopStocks?${query}`);
     }
   };
 
   const handleStockTypeChange = (newType) => {
     setStockType(newType);
+    setBreakoutData(null);
+    setAlertsData(null);
     const query = buildQueryString({ stockType: newType });
-    router.push(`/TopStocks?${query}`);
+    navigate(`/TopStocks?${query}`);
   };
 
   const dateChangeTimeoutRef = useRef(null);
@@ -78,8 +129,10 @@ export default function TopStocksClient({ topStocks, breakoutWatchlist, accumula
     }
     
     dateChangeTimeoutRef.current = setTimeout(() => {
+      setBreakoutData(null);
+      setAlertsData(null);
       const query = buildQueryString({ date: newDate });
-      router.push(`/TopStocks?${query}`);
+      navigate(`/TopStocks?${query}`);
     }, 500); // Wait 500ms after user stops changing date
   };
   
@@ -94,14 +147,16 @@ export default function TopStocksClient({ topStocks, breakoutWatchlist, accumula
 
   const clearDate = () => {
     setAnalysisDate("");
+    setBreakoutData(null);
+    setAlertsData(null);
     const query = buildQueryString({ date: "" });
-    router.push(`/TopStocks?${query}`);
+    navigate(`/TopStocks?${query}`);
   };
 
   const tabs = [
     { id: "top", label: "Top Stocks", icon: FiZap, count: topStocks?.stocks?.length },
-    { id: "breakout", label: "Breakout Watch", icon: FiTarget, count: breakoutWatchlist?.watchlist?.length },
-    { id: "accumulation", label: "Accumulation Alerts", icon: FiAlertCircle, count: accumulationAlerts?.alerts?.length },
+    { id: "breakout", label: "Breakout Watch", icon: FiTarget, count: breakoutData?.watchlist?.length },
+    { id: "accumulation", label: "Accumulation Alerts", icon: FiAlertCircle, count: alertsData?.alerts?.length },
   ];
 
   // Single Stock View
@@ -321,11 +376,15 @@ export default function TopStocksClient({ topStocks, breakoutWatchlist, accumula
         </p>
       </div>
 
-      <Tabs items={tabs} active={activeTab} onChange={setActiveTab} />
+      <Tabs items={tabs} active={activeTab} onChange={selectTab} />
+
+      {tabError && (
+        <ErrorBanner title="Could not load this list" message={tabError} />
+      )}
 
       {/* Content */}
       {activeTab === "top" && (
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4 stagger-children">
+        <div className={`grid md:grid-cols-2 lg:grid-cols-3 gap-4 stagger-children ${isPending ? "opacity-60" : ""}`}>
           {topStocks?.stocks?.length > 0 ? (
             topStocks.stocks.map((stock, index) => (
               <div
@@ -373,7 +432,14 @@ export default function TopStocksClient({ topStocks, breakoutWatchlist, accumula
 
       {activeTab === "breakout" && (
         <div className="card overflow-hidden">
-          {breakoutWatchlist?.watchlist?.length > 0 ? (
+          {tabLoading === "breakout" ? (
+            <div className="space-y-3 p-6">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="skeleton h-9 w-full" />
+              ))}
+            </div>
+          ) : breakoutData?.watchlist?.length > 0 ? (
+            <div className="overflow-x-auto">
             <table className="table-modern">
               <thead>
                 <tr>
@@ -388,7 +454,7 @@ export default function TopStocksClient({ topStocks, breakoutWatchlist, accumula
                 </tr>
               </thead>
               <tbody>
-                {breakoutWatchlist.watchlist.map((stock) => (
+                {breakoutData.watchlist.map((stock) => (
                   <tr
                     key={stock.symbol}
                     className="cursor-pointer"
@@ -414,6 +480,7 @@ export default function TopStocksClient({ topStocks, breakoutWatchlist, accumula
                 ))}
               </tbody>
             </table>
+            </div>
           ) : (
             <div className="p-12 text-center">
               <FiTarget className="w-12 h-12 mx-auto mb-4 text-[var(--foreground-muted)]" />
@@ -428,8 +495,14 @@ export default function TopStocksClient({ topStocks, breakoutWatchlist, accumula
 
       {activeTab === "accumulation" && (
         <div className="space-y-4">
-          {accumulationAlerts?.alerts?.length > 0 ? (
-            accumulationAlerts.alerts.map((alert) => (
+          {tabLoading === "accumulation" ? (
+            <div className="card space-y-3 p-6">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="skeleton h-20 w-full" />
+              ))}
+            </div>
+          ) : alertsData?.alerts?.length > 0 ? (
+            alertsData.alerts.map((alert) => (
               <div
                 key={alert.symbol}
                 className="card-hover p-5 cursor-pointer"

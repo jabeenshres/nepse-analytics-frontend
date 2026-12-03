@@ -1,15 +1,14 @@
 import FloorsheetClient from "./FloorsheetClient";
 import { SERVER_BASE_URL } from "../config/constraints";
 import { floorsheet_data_endpoint } from "../config/endpoint";
-import axios from "axios";
 import { requireFeature, authHeaders } from "@/app/lib/auth";
-import { fetchSymbolIndex } from "@/app/lib/symbols";
+import { getMarketData } from "@/app/lib/marketData";
+import { TTL } from "@/app/lib/serverCache";
 
 const DEFAULT_PRESET = "today";
 const PAGE_SIZES = [50, 100, 250, 500];
 
 export default async function FloorsheetPage({ searchParams }) {
-  await requireFeature("floorsheet");
   const headers = await authHeaders();
   const params = await searchParams;
 
@@ -23,19 +22,12 @@ export default async function FloorsheetPage({ searchParams }) {
   const requestedPage = parseInt(params?.page || "1", 10);
   const page = Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1;
 
-  const {
-    symbols,
-    suggested,
-    error: symbolsError,
-  } = await fetchSymbolIndex(headers);
-
   const preset =
     presetParam || (startDate || endDate ? "custom" : DEFAULT_PRESET);
 
-  let data = null;
-  let error = null;
+  const dataPromise = (async () => {
+    if (!symbol) return { data: null, error: null };
 
-  if (symbol) {
     try {
       const query = new URLSearchParams({
         symbol,
@@ -49,26 +41,37 @@ export default async function FloorsheetPage({ searchParams }) {
         if (endDate) query.set("end_date", endDate);
       }
 
-      const res = await axios.get(
+      const data = await getMarketData(
         `${SERVER_BASE_URL}${floorsheet_data_endpoint}?${query.toString()}`,
-        { headers, timeout: 12000 }
+        headers,
+        {
+          ttl: preset === "today" ? TTL.market : TTL.historical,
+          timeout: 12000,
+        }
       );
-      data = res.data;
+      return { data, error: null };
     } catch (err) {
-      error =
-        err.response?.data?.error ||
-        err.message ||
-        "Failed to load floorsheet data";
+      return {
+        data: null,
+        error:
+          err.response?.data?.error ||
+          err.message ||
+          "Failed to load floorsheet data",
+      };
     }
-  }
+  })();
+
+  const [, result] = await Promise.all([
+    requireFeature("floorsheet"),
+    dataPromise,
+  ]);
+
+  const { data, error } = result;
 
   return (
     <FloorsheetClient
       data={data}
       error={error}
-      symbols={symbols}
-      suggested={suggested}
-      indexError={symbolsError}
       initialSymbol={symbol}
       initialPreset={preset}
       initialStartDate={startDate}

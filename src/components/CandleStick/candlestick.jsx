@@ -1,142 +1,99 @@
 "use client";
-import React from "react";
-import dynamic from "next/dynamic";
+import React, { useEffect, useRef } from "react";
+import {
+  ColorType,
+  createChart,
+  CandlestickSeries,
+} from "lightweight-charts";
 import { useTheme } from "@/app/lib/ThemeContext";
 import { chartTheme } from "@/app/lib/chartTheme";
 
-const Chart = dynamic(() => import("react-apexcharts"), { ssr: false });
-
-const CandlestickChart = ({ data }) => {
+const CandlestickChart = ({ data = [] }) => {
+  const containerRef = useRef(null);
   const { theme } = useTheme();
   const palette = chartTheme(theme);
 
-  const options = {
-    chart: {
-      type: "candlestick",
-      toolbar: {
-        show: true,
-        tools: {
-          download: true,
-          selection: true,
-          zoom: true,
-          zoomin: true,
-          zoomout: true,
-          pan: true,
-          reset: true,
-        },
-        autoSelected: "zoom",
-      },
-      background: "transparent",
-      animations: {
-        enabled: true,
-        speed: 500,
-      },
-      foreColor: palette.text,
-    },
-    title: {
-      text: "Price Chart",
-      align: "left",
-      style: {
-        fontSize: "16px",
-        fontWeight: "600",
-        color: palette.strong,
-      },
-    },
-    xaxis: {
-      type: "datetime",
-      labels: {
-        format: "dd MMM",
-        style: {
-          colors: palette.text,
-          fontSize: "12px",
-        },
-        datetimeUTC: false,
-      },
-      axisBorder: {
-        color: palette.border,
-      },
-      axisTicks: {
-        color: palette.border,
-      },
-    },
-    yaxis: {
-      tooltip: {
-        enabled: true,
-      },
-      labels: {
-        style: {
-          colors: palette.text,
-          fontSize: "12px",
-        },
-        formatter: (value) => {
-          return "Rs. " + value?.toFixed(2);
-        },
-      },
-    },
-    grid: {
-      borderColor: palette.grid,
-      strokeDashArray: 3,
-    },
-    plotOptions: {
-      candlestick: {
-        colors: {
-          upward: palette.success,
-          downward: palette.danger,
-        },
-        wick: {
-          useFillColor: true,
-        },
-      },
-    },
-    tooltip: {
-      theme: theme === "dark" ? "dark" : "light",
-      custom: function ({ seriesIndex, dataPointIndex, w }) {
-        const o = w.globals.seriesCandleO[seriesIndex][dataPointIndex];
-        const h = w.globals.seriesCandleH[seriesIndex][dataPointIndex];
-        const l = w.globals.seriesCandleL[seriesIndex][dataPointIndex];
-        const c = w.globals.seriesCandleC[seriesIndex][dataPointIndex];
-        const date = new Date(w.globals.seriesX[seriesIndex][dataPointIndex]);
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
 
-        return `
-          <div style="padding: 12px; background: ${palette.surfaceAlt}; border: 1px solid ${palette.border}; border-radius: 8px;">
-            <div style="margin-bottom: 8px; color: ${palette.text}; font-size: 12px;">
-              ${date.toLocaleDateString("en-US", { weekday: "short", year: "numeric", month: "short", day: "numeric" })}
-            </div>
-            <div style="display: grid; gap: 4px; font-size: 13px;">
-              <div style="display: flex; justify-content: space-between; gap: 16px;">
-                <span style="color: ${palette.text};">Open:</span>
-                <span style="color: ${palette.strong}; font-family: monospace;">Rs. ${o?.toFixed(2)}</span>
-              </div>
-              <div style="display: flex; justify-content: space-between; gap: 16px;">
-                <span style="color: ${palette.text};">High:</span>
-                <span style="color: ${palette.success}; font-family: monospace;">Rs. ${h?.toFixed(2)}</span>
-              </div>
-              <div style="display: flex; justify-content: space-between; gap: 16px;">
-                <span style="color: ${palette.text};">Low:</span>
-                <span style="color: ${palette.danger}; font-family: monospace;">Rs. ${l?.toFixed(2)}</span>
-              </div>
-              <div style="display: flex; justify-content: space-between; gap: 16px;">
-                <span style="color: ${palette.text};">Close:</span>
-                <span style="color: ${c >= o ? palette.success : palette.danger}; font-family: monospace; font-weight: 600;">Rs. ${c?.toFixed(2)}</span>
-              </div>
-            </div>
-          </div>
-        `;
+    const chart = createChart(container, {
+      width: container.clientWidth,
+      height: 400,
+      layout: {
+        background: { type: ColorType.Solid, color: "transparent" },
+        textColor: palette.text,
+        fontFamily: "inherit",
       },
-    },
-  };
+      grid: {
+        vertLines: { color: palette.grid },
+        horzLines: { color: palette.grid },
+      },
+      rightPriceScale: {
+        borderColor: palette.border,
+        scaleMargins: { top: 0.1, bottom: 0.1 },
+      },
+      timeScale: {
+        borderColor: palette.border,
+        timeVisible: false,
+      },
+      crosshair: {
+        vertLine: { color: palette.text, labelBackgroundColor: palette.accent },
+        horzLine: { color: palette.text, labelBackgroundColor: palette.accent },
+      },
+    });
 
-  const series = [
-    {
-      name: "Price",
-      data: data,
-    },
-  ];
+    const series = chart.addSeries(CandlestickSeries, {
+      upColor: palette.success,
+      downColor: palette.danger,
+      borderVisible: false,
+      wickUpColor: palette.success,
+      wickDownColor: palette.danger,
+    });
+
+    const points = data
+      .map((item) => {
+        const time = item.x instanceof Date
+          ? item.x.toISOString().slice(0, 10)
+          : String(item.x).slice(0, 10);
+        const [open, high, low, close] = item.y || [];
+        if (
+          !/^\d{4}-\d{2}-\d{2}$/.test(time) ||
+          [open, high, low, close].some((value) => !Number.isFinite(Number(value)))
+        ) {
+          return null;
+        }
+        return {
+          time,
+          open: Number(open),
+          high: Number(high),
+          low: Number(low),
+          close: Number(close),
+        };
+      })
+      .filter(Boolean);
+
+    series.setData(points);
+    chart.timeScale().fitContent();
+
+    const observer = new ResizeObserver(() => {
+      chart.applyOptions({ width: container.clientWidth });
+    });
+    observer.observe(container);
+
+    return () => {
+      observer.disconnect();
+      chart.remove();
+    };
+  }, [data, palette]);
 
   return (
-    <div className="w-full">
-      <Chart options={options} series={series} type="candlestick" height={400} />
-    </div>
+    <div
+      ref={containerRef}
+      className="h-[400px] w-full"
+      role="img"
+      aria-label="Candlestick price chart"
+    />
   );
 };
 

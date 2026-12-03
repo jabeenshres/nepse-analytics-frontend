@@ -1,11 +1,11 @@
 import TopStocksClient from "./TopStocksClient";
 import { SERVER_BASE_URL } from "../config/constraints";
-import { top_stocks_endpoint, breakout_watchlist_endpoint, accumulation_alerts_endpoint } from "../config/endpoint";
-import axios from "axios";
+import { top_stocks_endpoint } from "../config/endpoint";
 import { requireFeature, authHeaders } from "@/app/lib/auth";
+import { getMarketData } from "@/app/lib/marketData";
+import { TTL } from "@/app/lib/serverCache";
 
 export default async function TopStocksPage({ searchParams }) {
-  await requireFeature("top_stocks");
   const headers = await authHeaders();
   const params = await searchParams;
   const symbol = params?.symbol || "";
@@ -15,47 +15,44 @@ export default async function TopStocksPage({ searchParams }) {
   const analysisDate = params?.date || ""; // Date for historical analysis
 
   let topStocks = { stocks: [] };
-  let breakoutWatchlist = { watchlist: [] };
-  let accumulationAlerts = { alerts: [] };
   let singleStock = null;
 
-  try {
+  const ttl = analysisDate ? TTL.historical : TTL.market;
+
+  const dataPromise = (async () => {
     if (symbol) {
       // Fetch single stock analysis with date if provided
       let url = `${SERVER_BASE_URL}${top_stocks_endpoint}?symbol=${symbol}`;
       if (analysisDate) url += `&date=${analysisDate}`;
-      const res = await axios.get(url, { headers, timeout: 8000 });
-      singleStock = res.data;
-    } else {
-      // Fetch top stocks list with stock_type and date filters
-      let topUrl = `${SERVER_BASE_URL}${top_stocks_endpoint}?limit=${limit}&min_score=${minScore}&stock_type=${stockType}`;
-      if (analysisDate) topUrl += `&date=${analysisDate}`;
-      
-      let breakoutUrl = `${SERVER_BASE_URL}${breakout_watchlist_endpoint}?stock_type=${stockType}`;
-      if (analysisDate) breakoutUrl += `&date=${analysisDate}`;
-      
-      let alertsUrl = `${SERVER_BASE_URL}${accumulation_alerts_endpoint}?alert_level=high&stock_type=${stockType}`;
-      if (analysisDate) alertsUrl += `&date=${analysisDate}`;
-      
-      // Fetch all three in parallel - retry logic in backend handles database locks
-      const [topRes, breakoutRes, alertsRes] = await Promise.all([
-        axios.get(topUrl, { headers, timeout: 8000 }),
-        axios.get(breakoutUrl, { headers, timeout: 8000 }),
-        axios.get(alertsUrl, { headers, timeout: 8000 }),
-      ]);
-      topStocks = topRes.data;
-      breakoutWatchlist = breakoutRes.data;
-      accumulationAlerts = alertsRes.data;
+      return { single: await getMarketData(url, headers, { ttl }) };
     }
-  } catch (err) {
+
+    // Only the default tab is needed for first paint. Breakout and accumulation
+    // are fetched on demand by their tabs.
+    let topUrl = `${SERVER_BASE_URL}${top_stocks_endpoint}?limit=${limit}&min_score=${minScore}&stock_type=${stockType}`;
+    if (analysisDate) topUrl += `&date=${analysisDate}`;
+    return { top: await getMarketData(topUrl, headers, { ttl }) };
+  })().catch((err) => {
     console.error("Error fetching top stocks:", err.message);
+    return null;
+  });
+
+  const [, data] = await Promise.all([
+    requireFeature("top_stocks"),
+    dataPromise,
+  ]);
+
+  if (data?.single) {
+    singleStock = data.single;
+  } else if (data?.top) {
+    topStocks = data.top;
   }
 
   return (
     <TopStocksClient 
       topStocks={topStocks}
-      breakoutWatchlist={breakoutWatchlist}
-      accumulationAlerts={accumulationAlerts}
+      breakoutWatchlist={null}
+      accumulationAlerts={null}
       singleStock={singleStock}
       initialSymbol={symbol}
       initialStockType={stockType}

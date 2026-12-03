@@ -22,18 +22,14 @@ import {
   FiLink,
   FiRefreshCw,
 } from "react-icons/fi";
-import dynamic from "next/dynamic";
 import SymbolCombobox from "@/components/SymbolPicker/SymbolCombobox";
 import DatePresets from "@/components/DatePresets/DatePresets";
 import StatStrip from "@/components/StatStrip/StatStrip";
 import BrokerNav from "@/components/BrokerNav/BrokerNav";
+import BrokerBarChart from "@/components/BrokerBarChart/brokerBarChart";
 import PageHeader from "@/components/ui/PageHeader";
 import ErrorBanner from "@/components/ui/ErrorBanner";
-
-const BrokerBarChart = dynamic(
-  () => import("../../components/BrokerBarChart/brokerBarChart"),
-  { ssr: false, loading: () => <div className="skeleton h-80 w-full" /> }
-);
+import { useSymbolIndex } from "@/app/lib/useSymbolIndex";
 
 const SORT_OPTIONS = [
   { value: "net", label: "Net quantity" },
@@ -126,9 +122,6 @@ function SymbolChips({ title, items, meta, onSelect }) {
 export default function BrokerHoldingsClient({
   data,
   error,
-  symbols = [],
-  suggested = [],
-  indexError = "",
   initialSymbol,
   initialPreset = "latest_30",
   initialStartDate = "",
@@ -140,6 +133,12 @@ export default function BrokerHoldingsClient({
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const {
+    symbols,
+    suggested,
+    error: indexError,
+    loading: indexLoading,
+  } = useSymbolIndex();
 
   const [preset, setPreset] = useState(initialPreset);
   const [showCustom, setShowCustom] = useState(initialPreset === "custom");
@@ -351,7 +350,9 @@ export default function BrokerHoldingsClient({
     RELIABILITY_STYLE[baseline?.reliability] || RELIABILITY_STYLE.none;
   const truncated = summary && summary.brokers_matched > summary.brokers_reported;
 
-  const recentChips = recents.filter((symbol) => symbolMeta.has(symbol));
+  const recentChips = recents.filter(
+    (symbol) => !symbols.length || symbolMeta.has(symbol)
+  );
   const suggestedChips = suggested.filter((symbol) => symbolMeta.has(symbol));
 
   return (
@@ -397,7 +398,7 @@ export default function BrokerHoldingsClient({
             suggested={suggested}
             value={initialSymbol}
             onSelect={selectSymbol}
-            autoFocus={!initialSymbol}
+            loading={indexLoading}
             indexError={indexError}
           />
           {initialSymbol && (
@@ -505,6 +506,9 @@ export default function BrokerHoldingsClient({
             </div>
           </div>
 
+          {indexLoading && (
+            <p className="text-sm text-muted">Loading symbol suggestions…</p>
+          )}
           <SymbolChips
             title="Recent"
             items={recentChips}

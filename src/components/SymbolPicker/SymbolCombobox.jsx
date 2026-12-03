@@ -35,6 +35,7 @@ export default function SymbolCombobox({
   onSelect,
   autoFocus = false,
   disabled = false,
+  loading = false,
   indexError = "",
 }) {
   const [query, setQuery] = useState(value);
@@ -151,10 +152,13 @@ export default function SymbolCombobox({
         aria-expanded={open}
         aria-controls="symbol-options"
         aria-autocomplete="list"
+        aria-busy={loading}
         autoComplete="off"
         autoFocus={autoFocus}
         disabled={disabled}
-        placeholder="Search by symbol or company name…"
+        placeholder={
+          loading ? "Loading symbols…" : "Search by symbol or company name…"
+        }
         className="input-field pl-10 pr-9 uppercase"
         value={query}
         onChange={(event) => {
@@ -180,7 +184,13 @@ export default function SymbolCombobox({
       {open && !disabled && (
         <div className="absolute z-30 mt-1 w-full rounded-lg border border-[var(--border-color)] bg-[var(--background-secondary)] shadow-lg overflow-hidden">
           <ul id="symbol-options" role="listbox" className="max-h-72 overflow-y-auto">
-            {indexError && (
+            {loading && (
+              <li className="px-4 py-3 text-sm text-muted">
+                Loading symbols…
+              </li>
+            )}
+
+            {indexError && !loading && (
               <li
                 className="px-4 py-2 text-xs"
                 style={{ color: "var(--color-warning)" }}
@@ -189,7 +199,7 @@ export default function SymbolCombobox({
               </li>
             )}
 
-            {results.length === 0 && (
+            {!loading && results.length === 0 && (
               <li className="px-4 py-3 text-sm text-[var(--foreground-muted)]">
                 {query.trim() ? (
                   <button

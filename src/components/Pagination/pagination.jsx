@@ -6,11 +6,14 @@ export default function Pagination({ currentPage, totalPages }) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const handlePageChange = (page) => {
+  const pageHref = (page) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set("page", page.toString());
-    router.push(`?${params.toString()}`);
+    return `?${params.toString()}`;
   };
+
+  const handlePageChange = (page) => router.push(pageHref(page));
+  const prefetchPage = (page) => router.prefetch(pageHref(page));
 
   const getPageNumbers = () => {
     const pages = [];
@@ -36,6 +39,8 @@ export default function Pagination({ currentPage, totalPages }) {
       {/* First Page */}
       <button
         onClick={() => handlePageChange(1)}
+        onMouseEnter={() => prefetchPage(1)}
+        onFocus={() => prefetchPage(1)}
         disabled={currentPage === 1}
         className={`p-2 rounded-lg transition-colors ${
           currentPage === 1
@@ -50,6 +55,8 @@ export default function Pagination({ currentPage, totalPages }) {
       {/* Previous Page */}
       <button
         onClick={() => handlePageChange(currentPage - 1)}
+        onMouseEnter={() => prefetchPage(currentPage - 1)}
+        onFocus={() => prefetchPage(currentPage - 1)}
         disabled={currentPage === 1}
         className={`p-2 rounded-lg transition-colors ${
           currentPage === 1
@@ -67,6 +74,8 @@ export default function Pagination({ currentPage, totalPages }) {
           <button
             key={page}
             onClick={() => handlePageChange(page)}
+            onMouseEnter={() => prefetchPage(page)}
+            onFocus={() => prefetchPage(page)}
             className={`h-9 min-w-9 rounded-lg px-2 text-sm font-medium transition-colors ${
               page === currentPage
                 ? "bg-[var(--color-accent)] text-white"
@@ -81,6 +90,8 @@ export default function Pagination({ currentPage, totalPages }) {
       {/* Next Page */}
       <button
         onClick={() => handlePageChange(currentPage + 1)}
+        onMouseEnter={() => prefetchPage(currentPage + 1)}
+        onFocus={() => prefetchPage(currentPage + 1)}
         disabled={currentPage === totalPages}
         className={`p-2 rounded-lg transition-colors ${
           currentPage === totalPages
@@ -95,6 +106,8 @@ export default function Pagination({ currentPage, totalPages }) {
       {/* Last Page */}
       <button
         onClick={() => handlePageChange(totalPages)}
+        onMouseEnter={() => prefetchPage(totalPages)}
+        onFocus={() => prefetchPage(totalPages)}
         disabled={currentPage === totalPages}
         className={`p-2 rounded-lg transition-colors ${
           currentPage === totalPages

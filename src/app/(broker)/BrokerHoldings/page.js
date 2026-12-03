@@ -1,14 +1,13 @@
 import BrokerHoldingsClient from "@/app/BrokerHoldings/BrokerHoldingsClient";
 import { SERVER_BASE_URL } from "@/app/config/constraints";
 import { broker_holdings_endpoint } from "@/app/config/endpoint";
-import axios from "axios";
 import { requireFeature, authHeaders } from "@/app/lib/auth";
-import { fetchSymbolIndex } from "@/app/lib/symbols";
+import { getMarketData } from "@/app/lib/marketData";
+import { TTL } from "@/app/lib/serverCache";
 
 const DEFAULT_PRESET = "latest_30";
 
 export default async function BrokerHoldingsPage({ searchParams }) {
-  await requireFeature("broker_holdings");
   const headers = await authHeaders();
   const params = await searchParams;
 
@@ -22,21 +21,12 @@ export default async function BrokerHoldingsPage({ searchParams }) {
   const excludeSelfTrades = params?.exclude_self_trades || "true";
   const limit = params?.limit || "50";
 
-  // The full symbol index is fetched once and filtered in the browser. Typing
-  // in the picker therefore makes no HTTP requests at all.
-  const {
-    symbols,
-    suggested,
-    error: symbolsError,
-  } = await fetchSymbolIndex(headers);
-
   const preset =
     presetParam || (startDate || endDate ? "custom" : DEFAULT_PRESET);
 
-  let data = null;
-  let error = null;
+  const dataPromise = (async () => {
+    if (!symbol) return { data: null, error: null };
 
-  if (symbol) {
     try {
       const query = new URLSearchParams({
         symbol,
@@ -52,26 +42,37 @@ export default async function BrokerHoldingsPage({ searchParams }) {
         if (endDate) query.set("end_date", endDate);
       }
 
-      const res = await axios.get(
+      const data = await getMarketData(
         `${SERVER_BASE_URL}${broker_holdings_endpoint}?${query.toString()}`,
-        { headers, timeout: 12000 }
+        headers,
+        {
+          ttl: preset === "today" ? TTL.market : TTL.historical,
+          timeout: 12000,
+        }
       );
-      data = res.data;
+      return { data, error: null };
     } catch (err) {
-      error =
-        err.response?.data?.error ||
-        err.message ||
-        "Failed to load broker holdings";
+      return {
+        data: null,
+        error:
+          err.response?.data?.error ||
+          err.message ||
+          "Failed to load broker holdings",
+      };
     }
-  }
+  })();
+
+  const [, result] = await Promise.all([
+    requireFeature("broker_holdings"),
+    dataPromise,
+  ]);
+
+  const { data, error } = result;
 
   return (
     <BrokerHoldingsClient
       data={data}
       error={error}
-      symbols={symbols}
-      suggested={suggested}
-      indexError={symbolsError}
       initialSymbol={symbol}
       initialPreset={preset}
       initialStartDate={startDate}

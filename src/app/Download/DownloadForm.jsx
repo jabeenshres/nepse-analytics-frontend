@@ -1,13 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
-import axios from "axios";
-import { BASE_URL } from "@/app/config/constraints";
-import { stock_fetch_endpoint } from "@/app/config/endpoint";
 import { FiDownload, FiCalendar, FiCheckCircle, FiAlertCircle, FiLoader } from "react-icons/fi";
 import PageHeader from "@/components/ui/PageHeader";
 
-export default function DownloadForm({ token }) {
+export default function DownloadForm() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [loading, setLoading] = useState(false);
@@ -25,26 +22,24 @@ export default function DownloadForm({ token }) {
       setLoadMessage({ type: "info", text: "Fetching data from Nepal Stock Exchange..." });
       setStats(null);
 
-      const response = await axios.post(
-        `${BASE_URL}${stock_fetch_endpoint}`,
-        { 
-          date_from: dateFrom, 
-          date_to: dateTo 
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${token.access}`,
-          },
-        }
-      );
+      const response = await fetch("/api/admin/fetch-data", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date_from: dateFrom, date_to: dateTo }),
+      });
+      const data = await response.json().catch(() => ({}));
 
-      setStats(response.data.statistics);
-      setLoadMessage({ type: "success", text: response.data.message || "Data loaded successfully!" });
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to load data. Please try again.");
+      }
+
+      setStats(data.statistics);
+      setLoadMessage({ type: "success", text: data.message || "Data loaded successfully!" });
     } catch (error) {
       console.error("Failed to load data:", error);
-      setLoadMessage({ 
-        type: "error", 
-        text: error.response?.data?.error || "Failed to load data. Please try again." 
+      setLoadMessage({
+        type: "error",
+        text: error.message || "Failed to load data. Please try again.",
       });
     } finally {
       setLoading(false);

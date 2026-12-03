@@ -4,15 +4,14 @@ import {
   broker_analytics_detail_endpoint,
   broker_analytics_leaderboard_endpoint,
 } from "@/app/config/endpoint";
-import axios from "axios";
 import { requireFeature, authHeaders } from "@/app/lib/auth";
+import { getMarketData } from "@/app/lib/marketData";
 
 const DEFAULT_PRESET = "today";
 const DEFAULT_SORT = "turnover";
 const DEFAULT_METRIC = "quantity";
 
 export default async function BrokerAnalyticsPage({ searchParams }) {
-  await requireFeature("broker_holdings");
   const headers = await authHeaders();
   const params = await searchParams;
 
@@ -46,45 +45,70 @@ export default async function BrokerAnalyticsPage({ searchParams }) {
     return query.toString();
   };
 
-  let leaderboard = null;
-  let error = null;
-
-  try {
-    const res = await axios.get(
+  const loadLeaderboard = () =>
+    getMarketData(
       `${SERVER_BASE_URL}${broker_analytics_leaderboard_endpoint}?${buildQuery({
         sort: sortBy,
         limit: 100,
       })}`,
-      { headers, timeout: 15000 }
+      headers,
+      { timeout: 15000 }
     );
-    leaderboard = res.data;
-  } catch (err) {
-    error =
-      err.response?.data?.error ||
-      err.message ||
-      "Failed to load broker leaderboard";
-  }
+
+  const loadDetail = (broker) =>
+    getMarketData(
+      `${SERVER_BASE_URL}${broker_analytics_detail_endpoint}?${buildQuery({
+        broker,
+        metric,
+        limit: detailLimit,
+      })}`,
+      headers,
+      { timeout: 15000 }
+    );
+
+  const hasRequestedBroker = Number.isFinite(requestedBroker) && requestedBroker > 0;
+
+  // Leaderboard and a requested broker detail are independent.
+  const [leaderboardResult, requestedDetailResult] = await Promise.all([
+    loadLeaderboard()
+      .then((data) => ({ data, error: null }))
+      .catch((err) => ({
+        data: null,
+        error:
+          err.response?.data?.error ||
+          err.message ||
+          "Failed to load broker leaderboard",
+      })),
+    hasRequestedBroker
+      ? loadDetail(requestedBroker)
+          .then((data) => ({ data, error: null }))
+          .catch((err) => ({
+            data: null,
+            error:
+              err.response?.data?.error ||
+              err.message ||
+              "Failed to load broker detail",
+          }))
+      : Promise.resolve(null),
+  ]);
+
+  await requireFeature("broker_holdings");
+
+  let leaderboard = leaderboardResult.data;
+  let error = leaderboardResult.error;
 
   // Auto-select the top broker so the page has content on first load.
-  const broker =
-    Number.isFinite(requestedBroker) && requestedBroker > 0
-      ? requestedBroker
-      : leaderboard?.brokers?.[0]?.broker || null;
+  const broker = hasRequestedBroker
+    ? requestedBroker
+    : leaderboard?.brokers?.[0]?.broker || null;
 
-  let detail = null;
-  let detailError = null;
+  let detail = requestedDetailResult?.data || null;
+  let detailError = requestedDetailResult?.error || null;
 
-  if (broker) {
+  if (broker && !requestedDetailResult) {
     try {
-      const res = await axios.get(
-        `${SERVER_BASE_URL}${broker_analytics_detail_endpoint}?${buildQuery({
-          broker,
-          metric,
-          limit: detailLimit,
-        })}`,
-        { headers, timeout: 15000 }
-      );
-      detail = res.data;
+      detail = await loadDetail(broker);
+      detailError = null;
     } catch (err) {
       detailError =
         err.response?.data?.error ||

@@ -281,10 +281,4 @@ body {
   .number-mono { font-family: var(--font-geist-mono), 'SF Mono', monospace; font-variant-numeric: tabular-nums; }
 }
 
-.apexcharts-canvas { background: transparent !important; }
-.apexcharts-text { fill: var(--foreground-secondary) !important; }
-.apexcharts-title-text { fill: var(--foreground) !important; }
-.apexcharts-legend-text { color: var(--foreground-secondary) !important; }
-.apexcharts-gridline { stroke: var(--border-color-light) !important; }
-.apexcharts-tooltip { background: var(--background-secondary) !important; border: 1px solid var(--border-color) !important; color: var(--foreground) !important; border-radius: 8px !important; }
-.apexcharts-tooltip-title { background: var(--background-tertiary) !important; border-bottom: 1px solid var(--border-color) !important; color: var(--foreground) !important; }
+

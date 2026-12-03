@@ -1,14 +1,70 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FiGlobe, FiTrendingUp, FiTrendingDown, FiActivity, FiBarChart2, FiArrowUp, FiArrowDown } from "react-icons/fi";
 import PageHeader from "@/components/ui/PageHeader";
 import Tabs from "@/components/ui/Tabs";
 import StatStrip from "@/components/StatStrip/StatStrip";
+import ErrorBanner from "@/components/ui/ErrorBanner";
 
 export default function IndicesClient({ indicesList, selectedAnalysis, comparison, initialSelectedId }) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState("overview");
+  const [comparisonData, setComparisonData] = useState(comparison);
+  const [analysisData, setAnalysisData] = useState(selectedAnalysis);
+  const [tabLoading, setTabLoading] = useState("");
+  const [tabError, setTabError] = useState("");
+
+  const loadComparison = async () => {
+    if (comparisonData) return;
+    setTabLoading("comparison");
+    setTabError("");
+    try {
+      const response = await fetch("/api/indices/compare");
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Could not load comparison.");
+      setComparisonData(data);
+    } catch (error) {
+      setTabError(error.message);
+    } finally {
+      setTabLoading("");
+    }
+  };
+
+  const loadAnalysis = async (indexId, force = false) => {
+    if (!indexId || (analysisData && !force)) return;
+    setTabLoading("details");
+    setTabError("");
+    try {
+      const response = await fetch(
+        `/api/indices/analysis?id=${encodeURIComponent(indexId)}`
+      );
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Could not load analysis.");
+      setAnalysisData(data);
+    } catch (error) {
+      setTabError(error.message);
+    } finally {
+      setTabLoading("");
+    }
+  };
+
+  const selectTab = (tab) => {
+    setActiveTab(tab);
+    setTabError("");
+    if (tab === "comparison") loadComparison();
+    if (tab === "details") loadAnalysis(initialSelectedId);
+  };
+
+  useEffect(() => {
+    setAnalysisData(null);
+    setTabError("");
+    if (activeTab === "details" && initialSelectedId) {
+      loadAnalysis(initialSelectedId, true);
+    }
+    // The selected index comes from the URL; refetch when it changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialSelectedId]);
 
   const formatPrice = (price) => {
     if (!price && price !== 0) return "N/A";
@@ -83,7 +139,11 @@ export default function IndicesClient({ indicesList, selectedAnalysis, compariso
         </div>
       )}
 
-      <Tabs items={tabs} active={activeTab} onChange={setActiveTab} />
+      <Tabs items={tabs} active={activeTab} onChange={selectTab} />
+
+      {tabError && (
+        <ErrorBanner title="Could not load index data" message={tabError} />
+      )}
 
       {/* Overview Tab */}
       {activeTab === "overview" && (
@@ -118,7 +178,15 @@ export default function IndicesClient({ indicesList, selectedAnalysis, compariso
       )}
 
       {/* Comparison Tab */}
-      {activeTab === "comparison" && comparison && (
+      {activeTab === "comparison" && tabLoading === "comparison" && (
+        <div className="card space-y-3 p-6">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="skeleton h-8 w-full" />
+          ))}
+        </div>
+      )}
+
+      {activeTab === "comparison" && !tabLoading && comparisonData && (
         <div className="card overflow-hidden">
           <div className="overflow-x-auto">
           <table className="table-modern">
@@ -134,7 +202,7 @@ export default function IndicesClient({ indicesList, selectedAnalysis, compariso
               </tr>
             </thead>
             <tbody>
-              {comparison?.comparison?.map((index) => (
+              {comparisonData?.comparison?.map((index) => (
                 <tr
                   key={index.index_id}
                   className="cursor-pointer"
@@ -164,10 +232,16 @@ export default function IndicesClient({ indicesList, selectedAnalysis, compariso
       {/* Detailed Analysis Tab */}
       {activeTab === "details" && (
         <div>
-          {selectedAnalysis ? (
+          {tabLoading === "details" ? (
+            <div className="card space-y-3 p-6">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="skeleton h-10 w-full" />
+              ))}
+            </div>
+          ) : analysisData ? (
             <div className="space-y-6">
               <div className="flex items-center justify-between">
-                <h3 className="text-lg font-semibold">{selectedAnalysis.index_name}</h3>
+                <h3 className="text-lg font-semibold">{analysisData.index_name}</h3>
                 <button onClick={() => router.push("/Indices")} className="btn-secondary">
                   View All Indices
                 </button>
@@ -177,33 +251,33 @@ export default function IndicesClient({ indicesList, selectedAnalysis, compariso
                 items={[
                   {
                     label: "Current Close",
-                    value: formatPrice(selectedAnalysis.current?.close),
-                    sub: `${selectedAnalysis.current?.daily_change_percent?.toFixed(2)}%`,
+                    value: formatPrice(analysisData.current?.close),
+                    sub: `${analysisData.current?.daily_change_percent?.toFixed(2)}%`,
                     tone:
-                      selectedAnalysis.current?.daily_change_percent >= 0
+                      analysisData.current?.daily_change_percent >= 0
                         ? "up"
                         : "down",
                   },
                   {
                     label: "Period Return",
                     value: `${
-                      selectedAnalysis.statistics?.period_return_percent >= 0 ? "+" : ""
-                    }${selectedAnalysis.statistics?.period_return_percent?.toFixed(2)}%`,
+                      analysisData.statistics?.period_return_percent >= 0 ? "+" : ""
+                    }${analysisData.statistics?.period_return_percent?.toFixed(2)}%`,
                     tone:
-                      selectedAnalysis.statistics?.period_return_percent >= 0
+                      analysisData.statistics?.period_return_percent >= 0
                         ? "up"
                         : "down",
                   },
                   {
                     label: "Avg Daily Volume",
                     value: formatLargeNumber(
-                      selectedAnalysis.volume_analysis?.avg_daily_volume
+                      analysisData.volume_analysis?.avg_daily_volume
                     ),
                   },
                   {
                     label: "Total Turnover",
                     value: formatLargeNumber(
-                      selectedAnalysis.volume_analysis?.total_turnover
+                      analysisData.volume_analysis?.total_turnover
                     ),
                   },
                 ]}
@@ -215,23 +289,23 @@ export default function IndicesClient({ indicesList, selectedAnalysis, compariso
                   <div className="space-y-3">
                     <div className="flex justify-between">
                       <span className="text-[var(--foreground-muted)]">Average Close</span>
-                      <span className="number-mono font-semibold">{formatPrice(selectedAnalysis.statistics?.avg_close)}</span>
+                      <span className="number-mono font-semibold">{formatPrice(analysisData.statistics?.avg_close)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-[var(--foreground-muted)]">Max Close</span>
-                      <span className="number-mono font-semibold price-up">{formatPrice(selectedAnalysis.statistics?.max_close)}</span>
+                      <span className="number-mono font-semibold price-up">{formatPrice(analysisData.statistics?.max_close)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-[var(--foreground-muted)]">Min Close</span>
-                      <span className="number-mono font-semibold price-down">{formatPrice(selectedAnalysis.statistics?.min_close)}</span>
+                      <span className="number-mono font-semibold price-down">{formatPrice(analysisData.statistics?.min_close)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-[var(--foreground-muted)]">Max Daily Gain</span>
-                      <span className="number-mono font-semibold price-up">+{selectedAnalysis.statistics?.max_daily_gain_percent?.toFixed(2)}%</span>
+                      <span className="number-mono font-semibold price-up">+{analysisData.statistics?.max_daily_gain_percent?.toFixed(2)}%</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-[var(--foreground-muted)]">Max Daily Loss</span>
-                      <span className="number-mono font-semibold price-down">{selectedAnalysis.statistics?.max_daily_loss_percent?.toFixed(2)}%</span>
+                      <span className="number-mono font-semibold price-down">{analysisData.statistics?.max_daily_loss_percent?.toFixed(2)}%</span>
                     </div>
                   </div>
                 </div>
@@ -241,24 +315,24 @@ export default function IndicesClient({ indicesList, selectedAnalysis, compariso
                   <div className="space-y-3">
                     <div className="flex justify-between">
                       <span className="text-[var(--foreground-muted)]">Positive Days</span>
-                      <span className="font-semibold price-up">{selectedAnalysis.market_sentiment?.positive_days}</span>
+                      <span className="font-semibold price-up">{analysisData.market_sentiment?.positive_days}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-[var(--foreground-muted)]">Negative Days</span>
-                      <span className="font-semibold price-down">{selectedAnalysis.market_sentiment?.negative_days}</span>
+                      <span className="font-semibold price-down">{analysisData.market_sentiment?.negative_days}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-[var(--foreground-muted)]">Unchanged Days</span>
-                      <span className="font-semibold">{selectedAnalysis.market_sentiment?.unchanged_days}</span>
+                      <span className="font-semibold">{analysisData.market_sentiment?.unchanged_days}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-[var(--foreground-muted)]">Positive Ratio</span>
-                      <span className="font-semibold">{selectedAnalysis.market_sentiment?.positive_ratio?.toFixed(1)}%</span>
+                      <span className="font-semibold">{analysisData.market_sentiment?.positive_ratio?.toFixed(1)}%</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-[var(--foreground-muted)]">Trend</span>
-                      <span className={`font-semibold capitalize ${selectedAnalysis.market_sentiment?.trend === "uptrend" ? "price-up" : "price-down"}`}>
-                        {selectedAnalysis.market_sentiment?.trend}
+                      <span className={`font-semibold capitalize ${analysisData.market_sentiment?.trend === "uptrend" ? "price-up" : "price-down"}`}>
+                        {analysisData.market_sentiment?.trend}
                       </span>
                     </div>
                   </div>
@@ -268,20 +342,20 @@ export default function IndicesClient({ indicesList, selectedAnalysis, compariso
               <div className="card-pad">
                 <h4 className="section-title mb-4">52 Week Position</h4>
                 <div className="flex justify-between items-center mb-2">
-                  <span className="text-sm">Low: {formatPrice(selectedAnalysis.fifty_two_weeks?.low)}</span>
-                  <span className="text-sm">High: {formatPrice(selectedAnalysis.fifty_two_weeks?.high)}</span>
+                  <span className="text-sm">Low: {formatPrice(analysisData.fifty_two_weeks?.low)}</span>
+                  <span className="text-sm">High: {formatPrice(analysisData.fifty_two_weeks?.high)}</span>
                 </div>
                 <div className="progress-bar">
                   <div
                     className="progress-fill"
                     style={{
-                      width: `${100 - Math.abs(selectedAnalysis.fifty_two_weeks?.distance_from_high_percent || 0)}%`,
+                      width: `${100 - Math.abs(analysisData.fifty_two_weeks?.distance_from_high_percent || 0)}%`,
                     }}
                   />
                 </div>
                 <div className="flex justify-between mt-2 text-sm text-[var(--foreground-muted)]">
-                  <span>{selectedAnalysis.fifty_two_weeks?.distance_from_low_percent?.toFixed(1)}% above low</span>
-                  <span>{Math.abs(selectedAnalysis.fifty_two_weeks?.distance_from_high_percent || 0).toFixed(1)}% below high</span>
+                  <span>{analysisData.fifty_two_weeks?.distance_from_low_percent?.toFixed(1)}% above low</span>
+                  <span>{Math.abs(analysisData.fifty_two_weeks?.distance_from_high_percent || 0).toFixed(1)}% below high</span>
                 </div>
               </div>
             </div>

@@ -29,7 +29,6 @@ export default async function RootLayout({ children }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <link rel="icon" href="/images/sharelogom.png" sizes="any" />
         <script
           dangerouslySetInnerHTML={{
             __html: `

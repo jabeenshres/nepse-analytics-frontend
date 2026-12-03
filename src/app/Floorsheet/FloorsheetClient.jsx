@@ -14,6 +14,7 @@ import Pagination from "@/components/Pagination/pagination";
 import StatStrip from "@/components/StatStrip/StatStrip";
 import PageHeader from "@/components/ui/PageHeader";
 import ErrorBanner from "@/components/ui/ErrorBanner";
+import { useSymbolIndex } from "@/app/lib/useSymbolIndex";
 
 const RECENT_KEY = "nepse.floorsheet.recent";
 
@@ -61,9 +62,6 @@ function SymbolChips({ title, items, meta, onSelect }) {
 export default function FloorsheetClient({
   data,
   error,
-  symbols = [],
-  suggested = [],
-  indexError = "",
   initialSymbol,
   initialPreset = "today",
   initialStartDate = "",
@@ -74,6 +72,12 @@ export default function FloorsheetClient({
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const {
+    symbols,
+    suggested,
+    error: indexError,
+    loading: indexLoading,
+  } = useSymbolIndex();
 
   const [preset, setPreset] = useState(initialPreset);
   const [showCustom, setShowCustom] = useState(initialPreset === "custom");
@@ -188,7 +192,9 @@ export default function FloorsheetClient({
       }`
     : "";
 
-  const recentChips = recents.filter((symbol) => symbolMeta.has(symbol));
+  const recentChips = recents.filter(
+    (symbol) => !symbols.length || symbolMeta.has(symbol)
+  );
   const suggestedChips = suggested.filter((symbol) => symbolMeta.has(symbol));
 
   const summary = data?.summary;
@@ -227,7 +233,7 @@ export default function FloorsheetClient({
             suggested={suggested}
             value={initialSymbol}
             onSelect={selectSymbol}
-            autoFocus={!initialSymbol}
+            loading={indexLoading}
             indexError={indexError}
           />
           {initialSymbol && (
@@ -288,6 +294,9 @@ export default function FloorsheetClient({
               </p>
             </div>
           </div>
+          {indexLoading && (
+            <p className="text-sm text-muted">Loading symbol suggestions…</p>
+          )}
           <SymbolChips
             title="Recent"
             items={recentChips}

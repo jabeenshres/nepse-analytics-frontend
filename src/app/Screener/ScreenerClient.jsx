@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { FiFilter, FiTrendingUp, FiTrendingDown, FiActivity, FiBarChart2, FiSearch, FiRefreshCw } from "react-icons/fi";
 import PageHeader from "@/components/ui/PageHeader";
@@ -18,6 +18,9 @@ export default function ScreenerClient({ screenerResults, initialType, initialMi
   const [minPrice, setMinPrice] = useState(initialMinPrice || "");
   const [maxPrice, setMaxPrice] = useState(initialMaxPrice || "");
   const [stockType, setStockType] = useState(initialStockType);
+  const [isPending, startTransition] = useTransition();
+
+  const navigate = (url) => startTransition(() => router.push(url));
 
   const formatPrice = (price) => {
     if (!price && price !== 0) return "N/A";
@@ -48,17 +51,17 @@ export default function ScreenerClient({ screenerResults, initialType, initialMi
   };
 
   const handleSearch = () => {
-    router.push(buildUrl());
+    navigate(buildUrl());
   };
 
   const handleTypeChange = (newType) => {
     setType(newType);
-    router.push(buildUrl({ type: newType }));
+    navigate(buildUrl({ type: newType }));
   };
 
   const handleStockTypeChange = (newStockType) => {
     setStockType(newStockType);
-    router.push(buildUrl({ stockType: newStockType }));
+    navigate(buildUrl({ stockType: newStockType }));
   };
 
   const handleReset = () => {
@@ -66,7 +69,7 @@ export default function ScreenerClient({ screenerResults, initialType, initialMi
     setMinPrice("");
     setMaxPrice("");
     setStockType("stock");
-    router.push("/Screener?type=momentum&stock_type=stock");
+    navigate("/Screener?type=momentum&stock_type=stock");
   };
 
   return (
@@ -158,7 +161,7 @@ export default function ScreenerClient({ screenerResults, initialType, initialMi
       </div>
 
       {/* Results Table */}
-      <div className="card overflow-hidden">
+      <div className={`card overflow-hidden ${isPending ? "opacity-60 transition-opacity" : ""}`}>
         <div className="overflow-x-auto">
           <table className="table-modern">
             <thead>
@@ -181,7 +184,7 @@ export default function ScreenerClient({ screenerResults, initialType, initialMi
                   <tr
                     key={stock.symbol}
                     className="cursor-pointer"
-                    onClick={() => router.push(`/Sharelist/${stock.symbol}`)}
+                    onClick={() => navigate(`/Sharelist/${stock.symbol}`)}
                     style={{ animationDelay: `${index * 20}ms` }}
                   >
                     <td className="font-semibold">{stock.symbol}</td>

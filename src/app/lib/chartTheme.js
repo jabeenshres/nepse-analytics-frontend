@@ -1,5 +1,5 @@
 /**
- * Chart palette shared by Chart.js and ApexCharts.
+ * Chart palette shared by lightweight-charts.
  *
  * Canvas/SVG charts cannot resolve CSS custom properties, so we mirror the
  * light/dark tokens from globals.css here and read the active theme.

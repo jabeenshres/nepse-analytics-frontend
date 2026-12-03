@@ -1,32 +1,57 @@
 import React from "react";
-import axios from "axios";
 import ShareDataDisplay from "./detailsPage";
 import { SERVER_BASE_URL } from "@/app/config/constraints";
-import { stock_detail_endpoint } from "@/app/config/endpoint";
-import { requireFeature, authHeaders, getToken } from "@/app/lib/auth";
+import {
+  analysis_signals_endpoint,
+  stock_detail_endpoint,
+} from "@/app/config/endpoint";
+import { requireFeature, authHeaders } from "@/app/lib/auth";
+import { getMarketData } from "@/app/lib/marketData";
+import { TTL } from "@/app/lib/serverCache";
 
 export default async function Page({ params }) {
-  await requireFeature("sharelist");
   const headers = await authHeaders();
-  const token = await getToken();
-
   const { slug } = await params;
 
-  let sharedata = null;
-
-  try {
-    const response = await axios.get(`${SERVER_BASE_URL}${stock_detail_endpoint}${slug}/`, { headers, timeout: 8000 });
-    sharedata = response.data;
-  } catch (error) {
+  const detailPromise = getMarketData(
+    `${SERVER_BASE_URL}${stock_detail_endpoint}${slug}/`,
+    headers,
+    { ttl: TTL.detail }
+  ).catch((error) => {
     console.error("Error fetching stock details:", error.message);
     // Return a placeholder if fetch fails
-    sharedata = {
+    return {
       symbol: "ERROR",
       security_name: "Could not load stock data",
       data: [],
     };
+  });
+
+  const [, sharedata] = await Promise.all([
+    requireFeature("sharelist"),
+    detailPromise,
+  ]);
+
+  // Signals power the header badge, so they belong in the server render. The
+  // old browser call also downloaded an unused indicators payload and exposed
+  // the access token.
+  let initialSignals = null;
+  if (sharedata?.symbol && sharedata.symbol !== "ERROR") {
+    try {
+      initialSignals = await getMarketData(
+        `${SERVER_BASE_URL}${analysis_signals_endpoint}?symbol=${encodeURIComponent(sharedata.symbol)}`,
+        headers,
+        { ttl: TTL.analysis }
+      );
+    } catch (error) {
+      console.error("Error fetching stock signals:", error.message);
+    }
   }
 
-  // The analysis panels fetch from the browser, so they need the access token.
-  return <ShareDataDisplay sharedata={sharedata} accessToken={token?.access} />;
+  return (
+    <ShareDataDisplay
+      sharedata={sharedata}
+      initialSignals={initialSignals}
+    />
+  );
 }

@@ -1,10 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import axios from "axios";
-import { BASE_URL } from "@/app/config/constraints";
-import { users_endpoint } from "@/app/config/endpoint";
-import { getCookies } from "@/app/utils/setCookies";
 
 export default function RoleCheckBox({ role, id }) {
   const [checked, setChecked] = useState(role === "manager");
@@ -16,15 +12,16 @@ export default function RoleCheckBox({ role, id }) {
       setSaving(true);
       const newRole = checked ? "user" : "manager";
 
-      await axios.put(
-        `${BASE_URL}${users_endpoint}`,
-        { id, role: newRole },
-        {
-          headers: {
-            Authorization: `Bearer ${JSON.parse(await getCookies("token")).access}`,
-          },
-        }
-      );
+      const response = await fetch("/api/admin/users", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, role: newRole }),
+      });
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || "Could not update role.");
+      }
 
       setChecked(!checked);
     } catch (error) {

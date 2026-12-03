@@ -1,7 +1,6 @@
 "use client";
 import React, { useEffect, useState, useMemo } from "react";
 import { FiActivity, FiTarget, FiBarChart2, FiInfo } from "react-icons/fi";
-import CandlestickChart from "@/components/CandleStick/candlestick";
 import PageHeader from "@/components/ui/PageHeader";
 import Tabs from "@/components/ui/Tabs";
 import StatStrip from "@/components/StatStrip/StatStrip";
@@ -13,18 +12,21 @@ const LineGraph = dynamic(() => import("@/components/LineGraph/LIneGraph"), {
   ssr: false,
   loading: () => <div className="h-64 skeleton" />,
 });
-import axios from "axios";
-import { BASE_URL } from "@/app/config/constraints";
-import { analysis_signals_endpoint, analysis_indicators_endpoint } from "@/app/config/endpoint";
 
-const ShareDataDisplay = ({ sharedata, accessToken }) => {
+const CandlestickChart = dynamic(
+  () => import("@/components/CandleStick/candlestick"),
+  {
+    ssr: false,
+    loading: () => <div className="h-[400px] skeleton" />,
+  }
+);
+
+const ShareDataDisplay = ({ sharedata, initialSignals = null }) => {
   const validatedata = useMemo(() => sharedata.data || [], [sharedata.data]);
   const [visibleCount, setVisibleCount] = useState(5);
   const [lineGraphData, setLineGraphData] = useState(null);
   const [activeTab, setActiveTab] = useState("overview");
-  const [signals, setSignals] = useState(null);
-  const [indicators, setIndicators] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const signals = initialSignals;
 
   const latestData = validatedata[0];
   const previousData = validatedata[1];
@@ -53,31 +55,6 @@ const ShareDataDisplay = ({ sharedata, accessToken }) => {
 
   const change = calculateChange();
   const isGain = change !== null && change > 0;
-
-  // Fetch signals and indicators
-  useEffect(() => {
-    const fetchAnalysis = async () => {
-      setLoading(true);
-      const authConfig = accessToken
-        ? { headers: { Authorization: `Bearer ${accessToken}` } }
-        : {};
-      try {
-        const [signalsRes, indicatorsRes] = await Promise.all([
-          axios.get(`${BASE_URL}${analysis_signals_endpoint}?symbol=${sharedata.symbol}`, authConfig),
-          axios.get(`${BASE_URL}${analysis_indicators_endpoint}?symbol=${sharedata.symbol}&days=30`, authConfig),
-        ]);
-        setSignals(signalsRes.data);
-        setIndicators(indicatorsRes.data);
-      } catch (err) {
-        console.error("Error fetching analysis:", err);
-      }
-      setLoading(false);
-    };
-
-    if (sharedata.symbol) {
-      fetchAnalysis();
-    }
-  }, [sharedata.symbol, accessToken]);
 
   // Prepare line graph data
   useEffect(() => {
@@ -110,10 +87,19 @@ const ShareDataDisplay = ({ sharedata, accessToken }) => {
     }
   }, [validatedata]);
 
-  const StockCandle = validatedata.slice(0, 60).map((item) => ({
-    x: new Date(item.date),
-    y: [parseFloat(item.open_price), parseFloat(item.high_price), parseFloat(item.low_price), parseFloat(item.close_price)],
-  }));
+  const StockCandle = useMemo(
+    () =>
+      validatedata.slice(0, 60).map((item) => ({
+        x: new Date(item.date),
+        y: [
+          parseFloat(item.open_price),
+          parseFloat(item.high_price),
+          parseFloat(item.low_price),
+          parseFloat(item.close_price),
+        ],
+      })),
+    [validatedata]
+  );
 
   const getSignalBadge = (recommendation) => {
     const badges = {
@@ -327,11 +313,7 @@ const ShareDataDisplay = ({ sharedata, accessToken }) => {
 
         {activeTab === "technical" && (
           <div className="space-y-6">
-            {loading ? (
-              <div className="flex items-center justify-center py-12">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--color-accent)]"></div>
-              </div>
-            ) : signals ? (
+            {signals ? (
               <>
                 <div className="grid md:grid-cols-3 gap-4">
                   <div className="stat-card">

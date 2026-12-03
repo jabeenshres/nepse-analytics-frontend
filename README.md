@@ -1,36 +1,59 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Share Nepal — Stock_FE
 
-## Getting Started
+Next.js 15 App Router frontend for the Share Nepal NEPSE analysis platform.
 
-First, run the development server:
+## Stack
+
+- Next.js 15 (App Router, Turbopack in development)
+- React 19
+- Tailwind CSS 3.4 with CSS-variable theme tokens
+- `react-icons/fi`
+- `lightweight-charts` for price/line charts; CSS/HTML for simple summary bars
+- Axios on the server only; browser mutations use same-origin route handlers
+
+## Getting started
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev      # http://localhost:3000
+npm run build    # production build + lint checks
+npm start        # run the production build
+npm run lint
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Do not run `npm run build` while `npm run dev` is running: both use `.next`, and
+switching between them can invalidate the dev cache.
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+## Architecture
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `src/app/<Route>/page.js` — server component; checks feature access, fetches
+  data, and passes serializable props down.
+- `src/app/<Route>/<Route>Client.jsx` — client component for interaction,
+  filters, tabs, charts, and local state.
+- `src/app/api/` — same-origin route handlers for browser-initiated reads and
+  admin mutations. The access token stays in the httpOnly cookie.
+- `src/app/lib/auth.js` — server-only auth helpers.
+- `src/app/lib/marketData.js` + `serverCache.js` — short-TTL cache for
+  non-user-specific market data. Never use it for users, roles, or portfolios.
+- `src/app/lib/useSymbolIndex.js` — client-side symbol index, fetched once per
+  session and cached in memory/sessionStorage.
+- `src/components/ui/` — shared page frame, headers, tabs, chips, tables, empty
+  and error states, and loading skeletons.
+- `src/app/lib/chartTheme.js` — light/dark chart palette.
 
-## Learn More
+## Performance patterns
 
-To learn more about Next.js, take a look at the following resources:
+- Start independent server work together (`Promise.all`); use
+  `Promise.allSettled` when a section is optional.
+- Keep heavy chart code behind `next/dynamic` and load non-default tab data only
+  when the tab is opened.
+- Use `getMarketData(...)` for market responses; user-specific data stays
+  uncached.
+- Use `useSymbolIndex()` instead of sending the full symbol list in page props.
+- Use `useTransition` for filter navigation and prefetch pagination targets.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Documentation
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `AGENTS.md` — enforced frontend conventions and page recipe.
+- `PERFORMANCE_PLAN.md` — performance work, measured results, and follow-ups.
+- `.opencode/skills/stock-fe-ui/` — project skill and copy-ready page recipes.

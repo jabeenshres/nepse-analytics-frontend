@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { FiSearch, FiTrendingUp, FiTrendingDown, FiCalendar, FiFilter, FiX } from "react-icons/fi";
 import PageHeader from "@/components/ui/PageHeader";
 import SecurityTypeFilter from "@/components/ui/SecurityTypeFilter";
@@ -25,6 +25,9 @@ export default function FetchTable({
   const [selectedDate, setSelectedDate] = useState(initialDate || "");
   const [stockType, setStockType] = useState(initialStockType);
   const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+
+  const navigate = (url) => startTransition(() => router.push(url));
 
   const buildQueryString = (updates = {}) => {
     const params = new URLSearchParams();
@@ -45,7 +48,7 @@ export default function FetchTable({
 
   const handleSearch = () => {
     const query = buildQueryString({ search: searchTerm });
-    router.push(`/Sharelist?${query}`);
+    navigate(`/Sharelist?${query}`);
   };
 
   const handleKeyPress = (e) => {
@@ -55,7 +58,7 @@ export default function FetchTable({
   const handleGainerToggle = (isChecked) => {
     setGainer(isChecked);
     const query = buildQueryString({ gainer: isChecked ? "1" : "0" });
-    router.push(`/Sharelist?${query}`);
+    navigate(`/Sharelist?${query}`);
   };
 
   const handleChecklistToggle = (isChecked) => {
@@ -66,7 +69,7 @@ export default function FetchTable({
       if (stockType) params.set("stock_type", stockType);
       if (searchTerm) params.set("search", searchTerm);
       if (selectedDate) params.set("date", selectedDate);
-      router.push(`/Sharelist?${params.toString()}`);
+      navigate(`/Sharelist?${params.toString()}`);
     }
   };
 
@@ -74,13 +77,13 @@ export default function FetchTable({
     const newDate = event.target.value;
     setSelectedDate(newDate);
     const query = buildQueryString({ date: newDate });
-    router.push(`/Sharelist?${query}`);
+    navigate(`/Sharelist?${query}`);
   };
 
   const handleStockTypeChange = (newType) => {
     setStockType(newType);
     const query = buildQueryString({ stockType: newType });
-    router.push(`/Sharelist?${query}`);
+    navigate(`/Sharelist?${query}`);
   };
 
   const clearFilters = () => {
@@ -89,7 +92,7 @@ export default function FetchTable({
     setGainer(false);
     setIsChecklistChecked(false);
     setStockType("stock");
-    router.push("/Sharelist?stock_type=stock");
+    navigate("/Sharelist?stock_type=stock");
   };
 
   const formatPrice = (price) => {
@@ -217,7 +220,7 @@ export default function FetchTable({
       </div>
 
       {/* Table */}
-      <div className="card overflow-hidden">
+      <div className={`card overflow-hidden ${isPending ? "opacity-60 transition-opacity" : ""}`}>
         <div className="overflow-x-auto">
           <table className="table-modern">
             <thead>
@@ -244,7 +247,7 @@ export default function FetchTable({
                     <tr
                       key={stock.id}
                       className={`cursor-pointer ${isGain ? "row-gain" : "row-loss"}`}
-                      onClick={() => router.push(`/Sharelist/${stock.id}`)}
+                      onClick={() => navigate(`/Sharelist/${stock.id}`)}
                       style={{ animationDelay: `${index * 20}ms` }}
                     >
                       <td>
