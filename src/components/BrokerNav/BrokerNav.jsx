@@ -13,7 +13,7 @@ export default function BrokerNav() {
   const pathname = usePathname();
 
   return (
-    <div className="flex items-center gap-1 p-1 rounded-xl w-fit bg-[var(--background-tertiary)]">
+    <div className="tab-group w-fit max-w-full overflow-x-auto">
       {TABS.map((tab) => {
         const active = pathname === tab.href || pathname?.startsWith(`${tab.href}/`);
         const Icon = tab.icon;
@@ -21,13 +21,10 @@ export default function BrokerNav() {
           <Link
             key={tab.href}
             href={tab.href}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-              active
-                ? "bg-[var(--background-secondary)] text-[var(--foreground)] shadow-sm"
-                : "text-[var(--foreground-secondary)] hover:text-[var(--foreground)]"
-            }`}
+            aria-current={active ? "page" : undefined}
+            className={`tab-item ${active ? "active" : ""}`}
           >
-            <Icon className="w-4 h-4" />
+            <Icon className="h-4 w-4" />
             {tab.label}
           </Link>
         );

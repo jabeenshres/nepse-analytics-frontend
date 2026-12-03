@@ -10,6 +10,7 @@ import {
   FiZap,
 } from "react-icons/fi";
 import StatStrip from "@/components/StatStrip/StatStrip";
+import SectionHeader from "@/components/ui/SectionHeader";
 
 function Homedesign({ username, gainer, looser, topStocks, indices, nepseIndex }) {
   const router = useRouter();
@@ -71,15 +72,13 @@ function Homedesign({ username, gainer, looser, topStocks, indices, nepseIndex }
         />
         <div className="relative px-5 py-4 md:px-6 md:py-5 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="text-sm text-[var(--foreground-secondary)]">
+            <p className="text-sm text-secondary">
               {username !== "Guest"
                 ? `Welcome back, ${username}`
                 : "Welcome to SHARE NEPAL"}
             </p>
-            <h1 className="text-2xl md:text-3xl font-bold">
-              <span className="text-gradient">NEPSE Dashboard</span>
-            </h1>
-            <p className="text-sm text-[var(--foreground-secondary)] mt-1">
+            <h1 className="page-title">NEPSE Dashboard</h1>
+            <p className="page-subtitle mt-1">
               Market trends, technical indicators and broker flow at a glance.
             </p>
           </div>
@@ -125,18 +124,12 @@ function Homedesign({ username, gainer, looser, topStocks, indices, nepseIndex }
       {/* Top picks — compact list instead of large cards */}
       {topStocks?.stocks?.length > 0 && (
         <section>
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2">
-              <FiZap className="w-5 h-5 text-[var(--color-warning)]" />
-              <h2 className="text-lg font-bold">Top Picks Today</h2>
-            </div>
-            <Link
-              href="/TopStocks"
-              className="text-[var(--color-accent)] text-sm hover:underline flex items-center gap-1"
-            >
-              View All <FiArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
+          <SectionHeader
+            icon={FiZap}
+            iconClassName="text-[var(--color-warning)]"
+            title="Top Picks Today"
+            href="/TopStocks"
+          />
 
           <div className="card p-0 overflow-hidden divide-y divide-[var(--border-color-light)]">
             {topStocks.stocks.slice(0, 5).map((stock) => (
@@ -178,13 +171,13 @@ function Homedesign({ username, gainer, looser, topStocks, indices, nepseIndex }
 
       {/* Gainers and Losers */}
       <section className="grid md:grid-cols-2 gap-4">
-        <div className="card p-4">
+        <div className="card-compact">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-lg bg-[var(--color-success-bg)] flex items-center justify-center">
                 <FiTrendingUp className="w-4 h-4 text-[var(--color-success)]" />
               </div>
-              <h2 className="text-lg font-bold">Top Gainers</h2>
+              <h2 className="section-title">Top Gainers</h2>
             </div>
             <Link
               href="/Sharelist?gainer=1"
@@ -233,13 +226,13 @@ function Homedesign({ username, gainer, looser, topStocks, indices, nepseIndex }
           </div>
         </div>
 
-        <div className="card p-4">
+        <div className="card-compact">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-lg bg-[var(--color-danger-bg)] flex items-center justify-center">
                 <FiTrendingDown className="w-4 h-4 text-[var(--color-danger)]" />
               </div>
-              <h2 className="text-lg font-bold">Top Losers</h2>
+              <h2 className="section-title">Top Losers</h2>
             </div>
             <Link
               href="/Sharelist?gainer=0"
@@ -292,20 +285,12 @@ function Homedesign({ username, gainer, looser, topStocks, indices, nepseIndex }
       {/* Sector Indices */}
       {indices?.indices?.length > 0 && (
         <section>
-          <div className="flex items-center justify-between mb-2">
-            <h2 className="text-lg font-bold">Sector Performance</h2>
-            <Link
-              href="/Indices"
-              className="text-[var(--color-accent)] text-sm hover:underline flex items-center gap-1"
-            >
-              View All <FiArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
+          <SectionHeader title="Sector Performance" href="/Indices" />
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2">
             {indices.indices.slice(0, 12).map((index) => (
               <div
                 key={index.index_id}
-                className="card p-3 cursor-pointer hover:border-[var(--color-accent)] transition-colors"
+                className="card-compact cursor-pointer transition-colors hover:border-[var(--color-accent)]"
                 onClick={() => router.push(`/Indices?id=${index.index_id}`)}
               >
                 <p className="text-[11px] text-[var(--foreground-muted)] truncate mb-0.5">

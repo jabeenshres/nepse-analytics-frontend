@@ -1,18 +1,25 @@
 // Presentation registry for sidebar destinations.
 //
 // Keys MUST match accounts/access_config.py on the backend. The backend returns the
-// keys a user may access; this file only decides how they are displayed. Add a new
-// destination here and to the backend FEATURES map to make it configurable.
+// keys a user may access; this file only decides how they are displayed and grouped.
+// Order here is the order shown in the sidebar.
+
+export const SIDEBAR_SECTIONS = [
+  { key: "market", label: "Market", hint: "Overview and live data" },
+  { key: "analysis", label: "Analysis", hint: "Deeper research tools" },
+  { key: "info", label: "Info" },
+  { key: "admin", label: "Admin" },
+];
 
 export const FEATURES = [
-  { key: "dashboard", label: "Dashboard", path: "/", icon: "Home", section: "main" },
-  { key: "sharelist", label: "Stock Prices", path: "/Sharelist", icon: "Chart", section: "main" },
-  { key: "top_stocks", label: "Top Stocks", path: "/TopStocks", icon: "TrendingUp", section: "main" },
-  { key: "indices", label: "NEPSE Indices", path: "/Indices", icon: "Globe", section: "main" },
-  { key: "screener", label: "Screener", path: "/Screener", icon: "Filter", section: "main" },
-  { key: "broker_holdings", label: "Broker Analytics", path: "/BrokerHoldings", icon: "Broker", section: "main" },
-  { key: "floorsheet", label: "Floorsheet", path: "/Floorsheet", icon: "List", section: "main" },
-  { key: "about", label: "About", path: "/About", icon: "Info", section: "main" },
+  { key: "dashboard", label: "Dashboard", path: "/", icon: "Home", section: "market" },
+  { key: "indices", label: "NEPSE Indices", path: "/Indices", icon: "Globe", section: "market" },
+  { key: "sharelist", label: "Stock Prices", path: "/Sharelist", icon: "Chart", section: "market" },
+  { key: "top_stocks", label: "Top Stocks", path: "/TopStocks", icon: "TrendingUp", section: "market" },
+  { key: "screener", label: "Screener", path: "/Screener", icon: "Filter", section: "analysis" },
+  { key: "broker_holdings", label: "Broker Analytics", path: "/BrokerHoldings", icon: "Broker", section: "analysis" },
+  { key: "floorsheet", label: "Floorsheet", path: "/Floorsheet", icon: "List", section: "analysis" },
+  { key: "about", label: "About", path: "/About", icon: "Info", section: "info" },
   { key: "download", label: "Download Data", path: "/Download", icon: "Download", section: "admin" },
   { key: "users", label: "Users", path: "/Users", icon: "Users", section: "admin" },
 ];

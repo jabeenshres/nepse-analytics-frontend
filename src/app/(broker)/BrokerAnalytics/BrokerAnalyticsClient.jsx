@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   FiActivity,
-  FiAlertTriangle,
   FiInfo,
   FiLink,
   FiRefreshCw,
@@ -14,6 +13,9 @@ import {
 } from "react-icons/fi";
 import DatePresets from "@/components/DatePresets/DatePresets";
 import StatStrip from "@/components/StatStrip/StatStrip";
+import BrokerNav from "@/components/BrokerNav/BrokerNav";
+import PageHeader from "@/components/ui/PageHeader";
+import ErrorBanner from "@/components/ui/ErrorBanner";
 
 const formatNumber = (value) => {
   if (value === null || value === undefined) return "—";
@@ -273,37 +275,27 @@ export default function BrokerAnalyticsClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between flex-wrap gap-4">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <FiActivity className="w-6 h-6" />
-            Broker Analytics
-          </h1>
-          <p className="text-sm text-[var(--foreground-muted)]">
-            Who is buying and selling across the market, by broker
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={copyLink}
-            className="btn-secondary flex items-center gap-2 text-sm"
-          >
-            <FiLink className="w-4 h-4" />
-            {copied ? "Copied" : "Copy link"}
-          </button>
-          <button
-            type="button"
-            onClick={resetAll}
-            className="btn-secondary flex items-center gap-2 text-sm"
-          >
-            <FiRefreshCw className="w-4 h-4" />
-            Reset
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        icon={FiActivity}
+        title="Broker Analytics"
+        subtitle="Who is buying and selling across the market, by broker"
+        actions={
+          <>
+            <button type="button" onClick={copyLink} className="btn-secondary">
+              <FiLink className="w-4 h-4" />
+              {copied ? "Copied" : "Copy link"}
+            </button>
+            <button type="button" onClick={resetAll} className="btn-secondary">
+              <FiRefreshCw className="w-4 h-4" />
+              Reset
+            </button>
+          </>
+        }
+      />
 
-      <div className="card p-3">
+      <BrokerNav />
+
+      <div className="card-compact">
         <DatePresets
           preset={preset}
           showCustom={showCustom}
@@ -338,24 +330,7 @@ export default function BrokerAnalyticsClient({
       </div>
 
       {error && (
-        <div
-          className="card p-4 flex items-start gap-3"
-          style={{
-            borderColor: "var(--color-danger)",
-            background: "var(--color-danger-bg)",
-          }}
-        >
-          <FiAlertTriangle
-            className="w-5 h-5 mt-0.5 shrink-0"
-            style={{ color: "var(--color-danger)" }}
-          />
-          <div>
-            <p className="font-semibold" style={{ color: "var(--color-danger)" }}>
-              Could not load broker analytics
-            </p>
-            <p className="text-sm text-[var(--foreground-secondary)]">{error}</p>
-          </div>
-        </div>
+        <ErrorBanner title="Could not load broker analytics" message={error} />
       )}
 
       <div
@@ -374,7 +349,7 @@ export default function BrokerAnalyticsClient({
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-semibold">Broker leaderboard</h2>
-                <p className="text-[11px] text-[var(--foreground-muted)]">
+                <p className="text-xs text-muted">
                   {filteredBrokers.length}/{leaderboard?.count ?? 0} brokers
                 </p>
               </div>
@@ -481,7 +456,7 @@ export default function BrokerAnalyticsClient({
         {/* Detail */}
         <div ref={detailColumnRef} className="space-y-4 lg:col-span-2">
           {!activeBroker && (
-            <div className="card p-6 flex items-start gap-3">
+            <div className="card-pad flex items-start gap-3">
               <FiInfo className="w-5 h-5 mt-0.5 shrink-0 text-[var(--foreground-secondary)]" />
               <div>
                 <p className="font-semibold">Select a broker</p>
@@ -494,7 +469,7 @@ export default function BrokerAnalyticsClient({
           )}
 
           {detailErrorState && (
-            <div className="card p-4 text-sm" style={{ color: "var(--color-danger)" }}>
+            <div className="card-compact text-sm" style={{ color: "var(--color-danger)" }}>
               {detailErrorState}
             </div>
           )}
@@ -507,7 +482,7 @@ export default function BrokerAnalyticsClient({
 
           {detailData?.summary && (
             <>
-              <div className="card p-4">
+              <div className="card-compact">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-lg font-semibold number-mono">
                     Broker {detailData.broker}
@@ -559,7 +534,7 @@ export default function BrokerAnalyticsClient({
                 ]}
               />
 
-              <div className="card p-4">
+              <div className="card-compact">
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <div className="tab-group">
                     {LISTS.map((list) => (

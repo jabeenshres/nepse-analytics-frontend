@@ -5,6 +5,7 @@ import axios from "axios";
 import { BASE_URL } from "@/app/config/constraints";
 import { stock_fetch_endpoint } from "@/app/config/endpoint";
 import { FiDownload, FiCalendar, FiCheckCircle, FiAlertCircle, FiLoader } from "react-icons/fi";
+import PageHeader from "@/components/ui/PageHeader";
 
 export default function DownloadForm({ token }) {
   const [dateFrom, setDateFrom] = useState("");
@@ -67,16 +68,11 @@ export default function DownloadForm({ token }) {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold flex items-center gap-3">
-          <FiDownload className="w-7 h-7 text-[var(--color-accent)]" />
-          Data Management
-        </h1>
-        <p className="text-[var(--foreground-muted)]">
-          Fetch stock data from Nepal Stock Exchange
-        </p>
-      </div>
+      <PageHeader
+        icon={FiDownload}
+        title="Data Management"
+        subtitle="Fetch stock data from Nepal Stock Exchange"
+      />
 
       {/* Loading Overlay */}
       {loading && (
@@ -91,14 +87,14 @@ export default function DownloadForm({ token }) {
 
       <div className="grid max-w-2xl gap-6">
         {/* Fetch Stock Data Card */}
-        <div className="card p-6">
-          <div className="flex items-center gap-3 mb-6">
+        <div className="card-pad">
+          <div className="flex items-center gap-3 mb-5">
             <div className="w-10 h-10 rounded-lg bg-[var(--color-accent)]/20 flex items-center justify-center">
               <FiDownload className="w-5 h-5 text-[var(--color-accent)]" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold">Fetch Stock Data</h2>
-              <p className="text-sm text-[var(--foreground-muted)]">Download from Nepal Stock Exchange</p>
+              <h2 className="section-title">Fetch Stock Data</h2>
+              <p className="text-sm text-muted">Download from Nepal Stock Exchange</p>
             </div>
           </div>
 
@@ -177,7 +173,7 @@ export default function DownloadForm({ token }) {
       </div>
 
       {/* Info Card */}
-      <div className="card p-6 border-[var(--color-accent)]/30 bg-[var(--color-accent)]/5">
+      <div className="card-pad border-[var(--color-accent)]/30 bg-[var(--color-accent)]/5">
         <h3 className="font-semibold text-[var(--color-accent)] mb-2">How It Works</h3>
         <ol className="list-decimal list-inside space-y-2 text-sm text-[var(--foreground-secondary)]">
           <li>Fetch stock data from Nepal Stock Exchange for your desired date range</li>

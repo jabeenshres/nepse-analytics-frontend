@@ -120,58 +120,133 @@ body {
 ::-webkit-scrollbar-thumb:hover { background: var(--color-neutral-400); }
 
 @layer components {
+  /* ---------- Layout & typography ---------- */
+  .page-title {
+    @apply text-2xl font-bold tracking-tight;
+    color: var(--foreground);
+  }
+  .page-subtitle {
+    @apply text-sm;
+    color: var(--foreground-muted);
+  }
+  .section-title {
+    @apply text-base font-semibold;
+    color: var(--foreground);
+  }
+  .label-caps {
+    @apply text-xs font-semibold uppercase tracking-wide;
+    color: var(--foreground-muted);
+  }
+
+  /* ---------- Surfaces ---------- */
   .card {
     @apply rounded-xl border;
     background: var(--background-card);
     border-color: var(--border-color);
-    box-shadow: var(--shadow-md);
-    transition: all 0.3s ease;
+    box-shadow: var(--shadow-sm);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
   }
+  .card-pad { @apply card p-5; }
+  .card-compact { @apply card p-4; }
   .card-hover { @apply card; }
-  .card-hover:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); border-color: var(--color-accent); }
+  .card-hover:hover { box-shadow: var(--shadow-md); border-color: var(--color-accent); }
 
-  .btn { @apply px-4 py-2 rounded-lg font-medium transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2; }
-  .btn-primary { @apply btn text-white; background: var(--gradient-accent); }
-  .btn-primary:hover { transform: translateY(-1px); box-shadow: var(--shadow-glow); }
+  /* ---------- Buttons ---------- */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 h-9 px-4 rounded-lg text-sm font-medium whitespace-nowrap transition-colors duration-200 disabled:opacity-50 disabled:pointer-events-none;
+  }
+  .btn-primary { @apply btn text-white; background: var(--color-accent); }
+  .btn-primary:hover { background: var(--color-accent-light); }
   .btn-secondary { @apply btn border; background: var(--background-secondary); border-color: var(--border-color); color: var(--foreground); }
   .btn-secondary:hover { background: var(--background-tertiary); border-color: var(--color-accent); }
-  .btn-success { @apply btn text-white; background: var(--gradient-success); }
-  .btn-danger { @apply btn text-white; background: var(--gradient-danger); }
+  .btn-success { @apply btn text-white; background: var(--color-success); }
+  .btn-success:hover { background: var(--color-success-light); }
+  .btn-danger { @apply btn text-white; background: var(--color-danger); }
+  .btn-danger:hover { background: var(--color-danger-light); }
+  .btn-sm { @apply h-8 px-3 text-xs; }
+  .btn-lg { @apply h-10 px-5; }
+  .btn-icon { @apply h-9 w-9 px-0; }
 
-  .badge-gain { @apply px-3 py-1 rounded-full text-sm font-semibold inline-flex items-center gap-1; background: var(--color-success-bg); color: var(--color-success); }
-  .badge-loss { @apply px-3 py-1 rounded-full text-sm font-semibold inline-flex items-center gap-1; background: var(--color-danger-bg); color: var(--color-danger); }
+  /* ---------- Badges ---------- */
+  .badge-gain,
+  .badge-loss {
+    @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-semibold leading-5;
+  }
+  .badge-gain { background: var(--color-success-bg); color: var(--color-success); }
+  .badge-loss { background: var(--color-danger-bg); color: var(--color-danger); }
 
+  /* ---------- Tables ---------- */
   .table-modern { @apply w-full; border-collapse: separate; border-spacing: 0; }
   .table-modern thead { @apply sticky top-0 z-10; }
-  .table-modern th { @apply px-4 py-3 text-left text-sm font-semibold; background: var(--background-tertiary); color: var(--foreground-secondary); border-bottom: 1px solid var(--border-color); }
+  .table-modern th {
+    @apply px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide whitespace-nowrap;
+    background: var(--background-tertiary);
+    color: var(--foreground-secondary);
+    border-bottom: 1px solid var(--border-color);
+  }
   .table-modern th:first-child { @apply rounded-tl-lg; }
   .table-modern th:last-child { @apply rounded-tr-lg; }
-  .table-modern td { @apply px-4 py-3 text-sm; border-bottom: 1px solid var(--border-color-light); color: var(--foreground); }
+  .table-modern td {
+    @apply px-4 py-3 text-sm align-middle;
+    border-bottom: 1px solid var(--border-color-light);
+    color: var(--foreground);
+  }
   .table-modern tbody tr { @apply transition-colors duration-150; }
   .table-modern tbody tr:hover { background: var(--background-tertiary); }
   .table-modern tbody tr.row-gain { background: var(--color-success-bg); }
   .table-modern tbody tr.row-loss { background: var(--color-danger-bg); }
 
-  .stat-card { @apply card p-6; }
-  .stat-card .stat-label { @apply text-sm font-medium; color: var(--foreground-secondary); }
-  .stat-card .stat-value { @apply text-2xl font-bold mt-1; color: var(--foreground); }
-  .stat-card .stat-change { @apply text-sm mt-2 flex items-center gap-1; }
+  /* ---------- Stats ---------- */
+  .stat-card { @apply card p-5; }
+  .stat-card .stat-label { @apply text-xs font-semibold uppercase tracking-wide; color: var(--foreground-muted); }
+  .stat-card .stat-value { @apply text-2xl font-bold mt-1; font-family: var(--font-geist-mono), "SF Mono", monospace; font-variant-numeric: tabular-nums; }
+  .stat-card .stat-change { @apply text-xs mt-2 flex items-center gap-1; }
 
-  .input-field { @apply w-full px-4 py-2.5 rounded-lg text-sm transition-all duration-200; background: var(--background-secondary); border: 1px solid var(--border-color); color: var(--foreground); }
-  .input-field:focus { border-color: var(--color-accent); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1); outline: none; }
+  /* ---------- Forms ---------- */
+  .input-field {
+    @apply w-full px-3 py-2 rounded-lg text-sm transition-all duration-200;
+    background: var(--background-secondary);
+    border: 1px solid var(--border-color);
+    color: var(--foreground);
+  }
+  .input-field:focus {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    outline: none;
+  }
   .input-field::placeholder { color: var(--foreground-muted); }
 
-  .signal-strong-buy { @apply px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wide text-white; background: linear-gradient(135deg, var(--color-success) 0%, var(--color-success-light) 100%); }
-  .signal-buy { @apply px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wide; background: var(--color-success-bg); color: var(--color-success); border: 1px solid var(--color-success); }
-  .signal-hold { @apply px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wide; background: rgba(148, 163, 184, 0.15); color: var(--color-neutral-500); border: 1px solid var(--color-neutral-500); }
-  .signal-sell { @apply px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wide; background: var(--color-danger-bg); color: var(--color-danger); border: 1px solid var(--color-danger); }
-  .signal-strong-sell { @apply px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wide text-white; background: linear-gradient(135deg, var(--color-danger) 0%, var(--color-danger-light) 100%); }
-  .alert-watch { @apply px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wide; background: rgba(217, 119, 6, 0.15); color: var(--color-warning); border: 1px solid var(--color-warning); }
+  /* ---------- Signals & chips ---------- */
+  .signal-strong-buy { @apply px-2.5 py-0.5 rounded-md text-xs font-bold uppercase tracking-wide text-white; background: var(--color-success); }
+  .signal-buy { @apply px-2.5 py-0.5 rounded-md text-xs font-bold uppercase tracking-wide; background: var(--color-success-bg); color: var(--color-success); border: 1px solid var(--color-success); }
+  .signal-hold { @apply px-2.5 py-0.5 rounded-md text-xs font-bold uppercase tracking-wide; background: rgba(148, 163, 184, 0.15); color: var(--color-neutral-500); border: 1px solid var(--color-neutral-500); }
+  .signal-sell { @apply px-2.5 py-0.5 rounded-md text-xs font-bold uppercase tracking-wide; background: var(--color-danger-bg); color: var(--color-danger); border: 1px solid var(--color-danger); }
+  .signal-strong-sell { @apply px-2.5 py-0.5 rounded-md text-xs font-bold uppercase tracking-wide text-white; background: var(--color-danger); }
+  .alert-watch { @apply px-2.5 py-0.5 rounded-md text-xs font-bold uppercase tracking-wide; background: rgba(217, 119, 6, 0.15); color: var(--color-warning); border: 1px solid var(--color-warning); }
 
-  .tab-group { @apply flex gap-1 p-1 rounded-xl; background: var(--background-tertiary); }
-  .tab-item { @apply px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200; color: var(--foreground-secondary); }
+  .filter-chip {
+    @apply inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-sm font-medium border transition-colors duration-200 whitespace-nowrap;
+    background: var(--background-secondary);
+    color: var(--foreground-secondary);
+    border-color: var(--border-color);
+  }
+  .filter-chip:hover { border-color: var(--color-accent); color: var(--foreground); }
+  .filter-chip:disabled { opacity: 0.5; pointer-events: none; }
+  .filter-chip-active,
+  .filter-chip-active:hover {
+    background: var(--color-accent);
+    color: #fff;
+    border-color: var(--color-accent);
+  }
+
+  /* ---------- Tabs ---------- */
+  .tab-group { @apply inline-flex flex-wrap gap-1 p-1 rounded-xl; background: var(--background-tertiary); }
+  .tab-item {
+    @apply inline-flex items-center gap-2 h-8 px-3 rounded-lg text-sm font-medium transition-colors duration-200 whitespace-nowrap;
+    color: var(--foreground-secondary);
+  }
   .tab-item:hover { color: var(--foreground); background: var(--background-secondary); }
-  .tab-item.active { background: var(--color-accent); color: white; }
+  .tab-item.active { background: var(--color-accent); color: #fff; }
 
   .skeleton { @apply rounded-lg; background: linear-gradient(90deg, var(--background-secondary) 0%, var(--background-tertiary) 50%, var(--background-secondary) 100%); background-size: 200% 100%; animation: skeleton-loading 1.5s ease-in-out infinite; }
 
@@ -180,7 +255,13 @@ body {
   .price-neutral { color: var(--foreground-secondary); }
 
   .progress-bar { @apply h-2 rounded-full overflow-hidden; background: var(--background-tertiary); }
-  .progress-bar .progress-fill { @apply h-full rounded-full transition-all duration-500; background: var(--gradient-accent); }
+  .progress-bar .progress-fill { @apply h-full rounded-full transition-all duration-500; background: var(--color-accent); }
+}
+
+:where(a, button, [role="button"], [role="tab"], [tabindex]):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 8px;
 }
 
 @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }

@@ -1,7 +1,9 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { FiSearch, FiTrendingUp, FiTrendingDown, FiCalendar, FiFilter, FiX, FiLayers } from "react-icons/fi";
+import { FiSearch, FiTrendingUp, FiTrendingDown, FiCalendar, FiFilter, FiX } from "react-icons/fi";
+import PageHeader from "@/components/ui/PageHeader";
+import SecurityTypeFilter from "@/components/ui/SecurityTypeFilter";
 
 const STOCK_TYPES = [
   { value: "stock", label: "Stocks" },
@@ -116,43 +118,26 @@ export default function FetchTable({
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">Stock Prices</h1>
-          <p className="text-[var(--foreground-muted)]">
-            View and analyze {stockType === "all" ? "all securities" : STOCK_TYPES.find(t => t.value === stockType)?.label.toLowerCase()} on Nepal Stock Exchange
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title="Stock Prices"
+        subtitle={`View and analyze ${
+          stockType === "all"
+            ? "all securities"
+            : STOCK_TYPES.find((t) => t.value === stockType)?.label.toLowerCase()
+        } on Nepal Stock Exchange`}
+      />
 
-      {/* Stock Type Filter */}
-      <div className="card p-4">
-        <div className="flex flex-wrap items-center gap-4">
-          <div className="flex items-center gap-2">
-            <FiLayers className="text-[var(--foreground-muted)]" />
-            <span className="text-sm font-medium">Security Type:</span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {STOCK_TYPES.map((type) => (
-              <button
-                key={type.value}
-                onClick={() => handleStockTypeChange(type.value)}
-                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
-                  stockType === type.value
-                    ? "bg-[var(--color-accent)] text-white"
-                    : "bg-[var(--background-secondary)] text-[var(--foreground-secondary)] hover:bg-[var(--background-tertiary)] border border-[var(--border-color)]"
-                }`}
-              >
-                {type.label}
-              </button>
-            ))}
-          </div>
-        </div>
+      {/* Security type */}
+      <div className="card-compact">
+        <SecurityTypeFilter
+          value={stockType}
+          onChange={handleStockTypeChange}
+          options={STOCK_TYPES}
+        />
       </div>
 
       {/* Other Filters */}
-      <div className="card p-4">
+      <div className="card-compact">
         <div className="flex flex-wrap items-center gap-4">
           {/* Search Input */}
           <div className="relative flex-1 min-w-[200px]">

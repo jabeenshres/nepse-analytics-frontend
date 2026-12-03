@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import PageContainer from "@/components/ui/PageContainer";
 
 // Auth screens should be a bare box, not a dashboard page.
 const AUTH_ROUTES = new Set(["/Login", "/Signup"]);
@@ -21,7 +22,9 @@ export default function AppShell({ sidebar, children }) {
   return (
     <>
       {sidebar}
-      <div className="p-4 sm:ml-64 min-h-screen">{children}</div>
+      <div className="min-h-screen sm:ml-64">
+        <PageContainer>{children}</PageContainer>
+      </div>
     </>
   );
 }

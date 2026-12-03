@@ -1,6 +1,8 @@
 "use client";
 import React from "react";
 import { Line } from "react-chartjs-2";
+import { useTheme } from "@/app/lib/ThemeContext";
+import { chartTheme } from "@/app/lib/chartTheme";
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -25,6 +27,9 @@ ChartJS.register(
 );
 
 const LineGraph = ({ data }) => {
+  const { theme } = useTheme();
+  const palette = chartTheme(theme);
+
   if (!data) return null;
 
   const options = {
@@ -38,7 +43,7 @@ const LineGraph = ({ data }) => {
       legend: {
         position: "top",
         labels: {
-          color: "#94a3b8",
+          color: palette.text,
           usePointStyle: true,
           padding: 20,
           font: {
@@ -49,7 +54,7 @@ const LineGraph = ({ data }) => {
       title: {
         display: true,
         text: "Actual vs Predicted Prices",
-        color: "#f1f5f9",
+        color: palette.strong,
         font: {
           size: 18,
           weight: "600",
@@ -59,10 +64,10 @@ const LineGraph = ({ data }) => {
         },
       },
       tooltip: {
-        backgroundColor: "#1e293b",
-        titleColor: "#f1f5f9",
-        bodyColor: "#94a3b8",
-        borderColor: "rgba(148, 163, 184, 0.2)",
+        backgroundColor: palette.surfaceAlt,
+        titleColor: palette.strong,
+        bodyColor: palette.text,
+        borderColor: palette.border,
         borderWidth: 1,
         padding: 12,
         displayColors: true,
@@ -76,22 +81,22 @@ const LineGraph = ({ data }) => {
     scales: {
       x: {
         grid: {
-          color: "rgba(148, 163, 184, 0.1)",
+          color: palette.grid,
           drawBorder: false,
         },
         ticks: {
-          color: "#94a3b8",
+          color: palette.text,
           maxRotation: 45,
           minRotation: 0,
         },
       },
       y: {
         grid: {
-          color: "rgba(148, 163, 184, 0.1)",
+          color: palette.grid,
           drawBorder: false,
         },
         ticks: {
-          color: "#94a3b8",
+          color: palette.text,
           callback: function(value) {
             return "Rs. " + value.toFixed(0);
           },
@@ -110,17 +115,27 @@ const LineGraph = ({ data }) => {
     },
   };
 
+  const colorFor = (label, index) => {
+    if (label?.includes("Actual")) return palette.success;
+    if (label?.includes("LSTM")) return palette.accent;
+    if (label?.includes("RF")) return palette.warning;
+    return [palette.accent, palette.success, palette.warning][index] || palette.accent;
+  };
+
   const chartData = {
     labels: data.labels,
-    datasets: data.datasets.map((dataset, index) => ({
-      ...dataset,
-      borderColor: dataset.borderColor,
-      backgroundColor: dataset.borderColor + "20",
-      pointBackgroundColor: dataset.borderColor,
-      pointBorderColor: "#0a0e1a",
-      pointBorderWidth: 2,
-      fill: index === 0,
-    })),
+    datasets: data.datasets.map((dataset, index) => {
+      const color = colorFor(dataset.label, index);
+      return {
+        ...dataset,
+        borderColor: color,
+        backgroundColor: color + "20",
+        pointBackgroundColor: color,
+        pointBorderColor: palette.pointBorder,
+        pointBorderWidth: 2,
+        fill: index === 0,
+      };
+    }),
   };
 
   return (

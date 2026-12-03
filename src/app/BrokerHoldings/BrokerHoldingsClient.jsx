@@ -26,6 +26,9 @@ import dynamic from "next/dynamic";
 import SymbolCombobox from "@/components/SymbolPicker/SymbolCombobox";
 import DatePresets from "@/components/DatePresets/DatePresets";
 import StatStrip from "@/components/StatStrip/StatStrip";
+import BrokerNav from "@/components/BrokerNav/BrokerNav";
+import PageHeader from "@/components/ui/PageHeader";
+import ErrorBanner from "@/components/ui/ErrorBanner";
 
 const BrokerBarChart = dynamic(
   () => import("../../components/BrokerBarChart/brokerBarChart"),
@@ -353,44 +356,41 @@ export default function BrokerHoldingsClient({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-start justify-between flex-wrap gap-4">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <FiUsers className="w-6 h-6" />
-            Broker Holdings
-          </h1>
-          <p className="text-sm text-[var(--foreground-muted)]">
-            Per-broker bought, sold and net activity from the NEPSE floorsheet
-          </p>
-        </div>
+      <PageHeader
+        icon={FiUsers}
+        title="Broker Holdings"
+        subtitle="Per-broker bought, sold and net activity from the NEPSE floorsheet"
+        actions={
+          <>
+            {data && !data.message && (
+              <span className={reliability.className}>{reliability.label}</span>
+            )}
+            <button
+              type="button"
+              onClick={copyLink}
+              className="btn-secondary"
+              title="Copy a link to this view"
+            >
+              <FiLink className="w-4 h-4" />
+              {copied ? "Copied" : "Copy link"}
+            </button>
+            <button
+              type="button"
+              onClick={resetAll}
+              className="btn-secondary"
+              title="Clear all filters"
+            >
+              <FiRefreshCw className="w-4 h-4" />
+              Reset
+            </button>
+          </>
+        }
+      />
 
-        <div className="flex items-center gap-2">
-          {data && !data.message && (
-            <span className={reliability.className}>{reliability.label}</span>
-          )}
-          <button
-            type="button"
-            onClick={copyLink}
-            className="btn-secondary flex items-center gap-2 text-sm"
-            title="Copy a link to this view"
-          >
-            <FiLink className="w-4 h-4" />
-            {copied ? "Copied" : "Copy link"}
-          </button>
-          <button
-            type="button"
-            onClick={resetAll}
-            className="btn-secondary flex items-center gap-2 text-sm"
-            title="Clear all filters"
-          >
-            <FiRefreshCw className="w-4 h-4" />
-            Reset
-          </button>
-        </div>
-      </div>
+      <BrokerNav />
 
       {/* Controls */}
-      <div className="card p-3 space-y-3">
+      <div className="card-compact space-y-3">
         <div className="flex flex-wrap gap-3 items-center">
           <SymbolCombobox
             symbols={symbols}
@@ -497,7 +497,7 @@ export default function BrokerHoldingsClient({
           <div className="flex items-start gap-3">
             <FiSearch className="w-6 h-6 mt-0.5 text-[var(--foreground-muted)]" />
             <div>
-              <h2 className="text-lg font-semibold">Pick a stock to begin</h2>
+              <h2 className="section-title">Pick a stock to begin</h2>
               <p className="text-sm text-[var(--foreground-secondary)]">
                 Type a symbol or company name above. Suggestions filter instantly —
                 nothing is queried until you pick a stock.
@@ -521,32 +521,15 @@ export default function BrokerHoldingsClient({
       )}
 
       {error && (
-        <div
-          className="card p-4 flex items-start gap-3"
-          style={{
-            borderColor: "var(--color-danger)",
-            background: "var(--color-danger-bg)",
-          }}
-        >
-          <FiAlertTriangle
-            className="w-5 h-5 mt-0.5 shrink-0"
-            style={{ color: "var(--color-danger)" }}
-          />
-          <div>
-            <p className="font-semibold" style={{ color: "var(--color-danger)" }}>
-              Could not load broker holdings
-            </p>
-            <p className="text-sm text-[var(--foreground-secondary)]">{error}</p>
-          </div>
-        </div>
+        <ErrorBanner title="Could not load broker holdings" message={error} />
       )}
 
       {data?.message && (
-        <div className="card p-6 flex items-start gap-3">
-          <FiInfo className="w-5 h-5 mt-0.5 shrink-0 text-[var(--foreground-secondary)]" />
+        <div className="card-pad flex items-start gap-3">
+          <FiInfo className="mt-0.5 h-5 w-5 shrink-0 text-secondary" />
           <div>
             <p className="font-semibold">{data.symbol}</p>
-            <p className="text-sm text-[var(--foreground-secondary)]">{data.message}</p>
+            <p className="text-sm text-secondary">{data.message}</p>
           </div>
         </div>
       )}
@@ -555,7 +538,7 @@ export default function BrokerHoldingsClient({
         <div className={isPending ? "space-y-6 opacity-60 transition-opacity" : "space-y-6"}>
           {/* Price strip */}
           {price && (
-            <div className="card p-4">
+            <div className="card-compact">
               <div className="flex flex-wrap items-baseline justify-between gap-3">
                 <div className="flex items-baseline gap-3 flex-wrap">
                   <span className="text-2xl font-bold number-mono">
@@ -758,7 +741,7 @@ export default function BrokerHoldingsClient({
           {/* Table */}
           <div className="card p-0 overflow-hidden">
             <div className="px-6 pt-6 pb-4 flex items-center justify-between flex-wrap gap-2">
-              <h2 className="text-lg font-semibold">Broker Breakdown</h2>
+              <h2 className="section-title">Broker Breakdown</h2>
               <div className="flex items-center gap-3">
                 <span className="text-sm text-[var(--foreground-secondary)]">
                   Showing {data.brokers.length} of {summary.brokers_matched} brokers
@@ -961,9 +944,9 @@ export default function BrokerHoldingsClient({
           </div>
 
           {/* Chart below the table so the broker rows are the first content block */}
-          <div className="card p-4">
+          <div className="card-compact">
             <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
-              <h2 className="text-lg font-semibold">Top 15 Brokers — Bought vs Sold</h2>
+              <h2 className="section-title">Top 15 Brokers — Bought vs Sold</h2>
               <span className="text-xs text-[var(--foreground-muted)]">
                 Self-trades {summary.self_trades_excluded ? "excluded" : "included"} (
                 {summary.self_trade_qty_pct}% of quantity)
@@ -973,7 +956,7 @@ export default function BrokerHoldingsClient({
           </div>
 
           {data.notes?.length > 0 && (
-            <div className="card p-4 space-y-1">
+            <div className="card-compact space-y-1">
               {data.notes.map((note, i) => (
                 <p
                   key={i}

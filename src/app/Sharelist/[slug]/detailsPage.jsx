@@ -1,8 +1,10 @@
 "use client";
 import React, { useEffect, useState, useMemo } from "react";
-import Link from "next/link";
-import { FiArrowLeft, FiTrendingUp, FiTrendingDown, FiActivity, FiTarget, FiBarChart2, FiInfo } from "react-icons/fi";
+import { FiActivity, FiTarget, FiBarChart2, FiInfo } from "react-icons/fi";
 import CandlestickChart from "@/components/CandleStick/candlestick";
+import PageHeader from "@/components/ui/PageHeader";
+import Tabs from "@/components/ui/Tabs";
+import StatStrip from "@/components/StatStrip/StatStrip";
 import dynamic from "next/dynamic";
 
 // Chart.js is heavy and the chart is below the fold; keep it out of the
@@ -133,58 +135,57 @@ const ShareDataDisplay = ({ sharedata, accessToken }) => {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <Link href="/Sharelist" className="inline-flex items-center gap-2 text-[var(--color-accent)] hover:underline mb-2">
-            <FiArrowLeft className="w-4 h-4" />
-            Back to Stock List
-          </Link>
-          <h1 className="text-3xl font-bold">{sharedata.symbol}</h1>
-          <p className="text-[var(--foreground-muted)]">{sharedata.security_name}</p>
-        </div>
-        {signals && (
-          <div className="flex items-center gap-4">
-            <span className={getSignalBadge(signals.recommendation)}>
-              {signals.recommendation?.replace("_", " ")}
-            </span>
-            <span className="text-sm text-[var(--foreground-muted)]">
-              Signal Strength: {signals.strength}
-            </span>
-          </div>
-        )}
-      </div>
+      <PageHeader
+        backHref="/Sharelist"
+        backLabel="Back to Stock List"
+        title={sharedata.symbol}
+        subtitle={sharedata.security_name}
+        actions={
+          signals && (
+            <>
+              <span className={getSignalBadge(signals.recommendation)}>
+                {signals.recommendation?.replace("_", " ")}
+              </span>
+              <span className="text-sm text-muted">
+                Signal strength: {signals.strength}
+              </span>
+            </>
+          )
+        }
+      />
 
-      {/* Price Overview Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        <div className="stat-card">
-          <div className="stat-label">Current Price</div>
-          <div className="stat-value number-mono">Rs. {formatPrice(latestData?.close_price)}</div>
-          <div className={`stat-change ${isGain ? "price-up" : "price-down"}`}>
-            {isGain ? <FiTrendingUp /> : <FiTrendingDown />}
-            {change !== null ? `${isGain ? "+" : ""}${change.toFixed(2)}%` : "N/A"}
-          </div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">Open</div>
-          <div className="stat-value number-mono">{formatPrice(latestData?.open_price)}</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">High</div>
-          <div className="stat-value number-mono price-up">{formatPrice(latestData?.high_price)}</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">Low</div>
-          <div className="stat-value number-mono price-down">{formatPrice(latestData?.low_price)}</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">Volume</div>
-          <div className="stat-value number-mono">{latestData?.total_traded_quantity?.toLocaleString()}</div>
-        </div>
-      </div>
+      <StatStrip
+        columns={5}
+        items={[
+          {
+            label: "Current Price",
+            value: `Rs. ${formatPrice(latestData?.close_price)}`,
+            sub: change !== null ? `${isGain ? "+" : ""}${change.toFixed(2)}%` : "N/A",
+            tone: isGain ? "up" : "down",
+          },
+          {
+            label: "Open",
+            value: formatPrice(latestData?.open_price),
+          },
+          {
+            label: "High",
+            value: formatPrice(latestData?.high_price),
+            tone: "up",
+          },
+          {
+            label: "Low",
+            value: formatPrice(latestData?.low_price),
+            tone: "down",
+          },
+          {
+            label: "Volume",
+            value: latestData?.total_traded_quantity?.toLocaleString() || "—",
+          },
+        ]}
+      />
 
       {/* 52 Week Range */}
-      <div className="card p-4">
+      <div className="card-compact">
         <div className="flex items-center justify-between mb-2">
           <span className="text-sm text-[var(--foreground-muted)]">52 Week Range</span>
           <span className="text-sm number-mono">
@@ -205,25 +206,10 @@ const ShareDataDisplay = ({ sharedata, accessToken }) => {
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className="tab-group">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`tab-item flex items-center gap-2 ${activeTab === tab.id ? "active" : ""}`}
-            >
-              <Icon className="w-4 h-4" />
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
+      <Tabs items={tabs} active={activeTab} onChange={setActiveTab} />
 
       {/* Tab Content */}
-      <div className="card p-6">
+      <div className="card-pad">
         {activeTab === "overview" && (
           <div className="space-y-6">
             <h3 className="text-lg font-semibold mb-4">Recent Trading Data</h3>
@@ -291,7 +277,7 @@ const ShareDataDisplay = ({ sharedata, accessToken }) => {
             </div>
 
             <div className="grid md:grid-cols-2 gap-6">
-              <div className="card p-4">
+              <div className="card-compact">
                 <h4 className="font-semibold mb-4">Tomorrow&apos;s Prediction</h4>
                 <div className="space-y-4">
                   <div className="flex justify-between items-center">
@@ -309,7 +295,7 @@ const ShareDataDisplay = ({ sharedata, accessToken }) => {
                 </div>
               </div>
 
-              <div className="card p-4">
+              <div className="card-compact">
                 <h4 className="font-semibold mb-4">Model Performance</h4>
                 <div className="overflow-x-auto">
                   <table className="table-modern">
@@ -404,25 +390,25 @@ const ShareDataDisplay = ({ sharedata, accessToken }) => {
                   <div>
                     <h4 className="font-semibold mb-4">Key Price Levels</h4>
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                      <div className="card p-4">
+                      <div className="card-compact">
                         <div className="text-sm text-[var(--foreground-muted)] mb-1">Support</div>
                         <div className="text-lg font-bold number-mono price-up">
                           Rs. {formatPrice(signals.key_levels.support)}
                         </div>
                       </div>
-                      <div className="card p-4">
+                      <div className="card-compact">
                         <div className="text-sm text-[var(--foreground-muted)] mb-1">Resistance</div>
                         <div className="text-lg font-bold number-mono price-down">
                           Rs. {formatPrice(signals.key_levels.resistance)}
                         </div>
                       </div>
-                      <div className="card p-4">
+                      <div className="card-compact">
                         <div className="text-sm text-[var(--foreground-muted)] mb-1">SMA 20</div>
                         <div className="text-lg font-bold number-mono">
                           Rs. {formatPrice(signals.key_levels.sma_20)}
                         </div>
                       </div>
-                      <div className="card p-4">
+                      <div className="card-compact">
                         <div className="text-sm text-[var(--foreground-muted)] mb-1">SMA 50</div>
                         <div className="text-lg font-bold number-mono">
                           Rs. {formatPrice(signals.key_levels.sma_50)}
