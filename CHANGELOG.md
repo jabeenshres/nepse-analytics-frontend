@@ -9,6 +9,10 @@
 - The self-trade KPI now shows the raw self-trade quantity.
 - Neutral brokers render as “Neutral” instead of incorrectly showing
   “Distrib”.
+- Added a **Floorsheet reconciliation** card: gross floorsheet quantity/amount,
+  self-trade quantity/amount/count, and excluding-self totals. This reconciles
+  Broker Holdings with the Floorsheet page.
+- Bought/Sold KPI labels now state whether self-trades are included or excluded.
 - CSV includes self-trade quantity, amount and percentage.
 
 ## New pages

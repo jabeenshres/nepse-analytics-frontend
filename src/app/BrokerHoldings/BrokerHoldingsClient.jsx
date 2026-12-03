@@ -84,8 +84,8 @@ function cumulativeHolding(dailyNet, baseline) {
 
 const COLUMNS = [
   { key: "broker", label: "Broker", align: "left", sortValue: (b) => b.broker },
-  { key: "bought_qty", label: "Bought Qty", align: "right", sortValue: (b) => b.bought_qty },
-  { key: "sold_qty", label: "Sold Qty", align: "right", sortValue: (b) => b.sold_qty },
+  { key: "bought_qty", label: "Bought Qty", align: "right", hint: "Self-trades are included only when the self-trade toggle is off.", sortValue: (b) => b.bought_qty },
+  { key: "sold_qty", label: "Sold Qty", align: "right", hint: "Self-trades are included only when the self-trade toggle is off.", sortValue: (b) => b.sold_qty },
   {
     key: "self_trade_qty",
     label: "Self Qty",
@@ -776,13 +776,17 @@ export default function BrokerHoldingsClient({
           <StatStrip
             items={[
               {
-                label: "Total Bought",
+                label: `Total Bought ${
+                  summary.self_trades_excluded ? "(excl. self)" : "(incl. self)"
+                }`,
                 value: formatNumber(summary.total_bought_qty),
                 sub: `Rs. ${formatAmount(summary.total_bought_amount)}`,
                 tone: "up",
               },
               {
-                label: "Total Sold",
+                label: `Total Sold ${
+                  summary.self_trades_excluded ? "(excl. self)" : "(incl. self)"
+                }`,
                 value: formatNumber(summary.total_sold_qty),
                 sub: `Rs. ${formatAmount(summary.total_sold_amount)}`,
                 tone: "down",
@@ -837,6 +841,47 @@ export default function BrokerHoldingsClient({
               },
             ]}
           />
+
+          {/* Floorsheet reconciliation: gross, self and ex-self totals */}
+          <div className="card-pad">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h2 className="section-title">Floorsheet reconciliation</h2>
+              <span className="text-xs text-muted">
+                Every trade has one buyer and one seller, so gross bought and sold
+                totals match. Self-trades are counted once in gross quantity.
+              </span>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="card-compact">
+                <p className="label-caps">Gross floorsheet</p>
+                <p className="mt-1 text-lg font-semibold number-mono">
+                  {formatNumber(summary.gross_qty)} qty
+                </p>
+                <p className="text-xs text-muted number-mono">
+                  Rs. {formatAmount(summary.gross_amount)}
+                </p>
+              </div>
+              <div className="card-compact">
+                <p className="label-caps">Self-trades</p>
+                <p className="mt-1 text-lg font-semibold number-mono">
+                  {formatNumber(summary.self_trade_qty)} qty
+                </p>
+                <p className="text-xs text-muted number-mono">
+                  Rs. {formatAmount(summary.self_trade_amount)} ·{" "}
+                  {summary.self_trade_count} rows
+                </p>
+              </div>
+              <div className="card-compact">
+                <p className="label-caps">Excluding self-trades</p>
+                <p className="mt-1 text-lg font-semibold number-mono">
+                  {formatNumber(summary.qty_excl_self)} qty
+                </p>
+                <p className="text-xs text-muted number-mono">
+                  Rs. {formatAmount(summary.amount_excl_self)}
+                </p>
+              </div>
+            </div>
+          </div>
 
           {/* Table */}
           <div className="card p-0 overflow-hidden">
