@@ -49,7 +49,7 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4" style={{ background: 'var(--background)' }}>
+    <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="text-center mb-8">
@@ -60,9 +60,9 @@ export default function Login() {
               height={56}
               alt="ShareNepal Logo"
             />
-            <span className="text-2xl font-bold" style={{ color: 'var(--foreground)' }}>SHARE NEPAL</span>
+            <span className="text-2xl font-bold text-foreground">SHARE NEPAL</span>
           </Link>
-          <p className="mt-2 text-sm" style={{ color: 'var(--foreground-muted)' }}>
+          <p className="mt-2 text-sm text-muted">
             Nepal Stock Exchange Analysis Platform
           </p>
         </div>
@@ -70,20 +70,20 @@ export default function Login() {
         {/* Login Form */}
         <div className="card p-8">
           <div className="text-center mb-6">
-            <div className="w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center" style={{ background: 'var(--color-accent)', opacity: 0.1 }}>
-              <FiLogIn className="w-8 h-8" style={{ color: 'var(--color-accent)' }} />
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[var(--color-accent)]/10">
+              <FiLogIn className="h-8 w-8 text-accent" />
             </div>
-            <h1 className="text-2xl font-bold" style={{ color: 'var(--foreground)' }}>Welcome Back</h1>
-            <p className="text-sm" style={{ color: 'var(--foreground-secondary)' }}>Sign in to your account</p>
+            <h1 className="page-title">Welcome Back</h1>
+            <p className="text-sm text-secondary">Sign in to your account</p>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-5">
             <div>
-              <label className="block text-sm font-medium mb-2" style={{ color: 'var(--foreground-secondary)' }}>
+              <label className="mb-2 block label-caps">
                 Username
               </label>
               <div className="relative">
-                <FiUser className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--foreground-muted)' }} />
+                <FiUser className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
                 <input
                   type="text"
                   className="input-field pl-10"
@@ -96,11 +96,11 @@ export default function Login() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-2" style={{ color: 'var(--foreground-secondary)' }}>
+              <label className="mb-2 block label-caps">
                 Password
               </label>
               <div className="relative">
-                <FiLock className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--foreground-muted)' }} />
+                <FiLock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
                 <input
                   type="password"
                   className="input-field pl-10"
@@ -113,7 +113,7 @@ export default function Login() {
             </div>
 
             {error && (
-              <div className="flex items-center gap-2 p-3 rounded-lg" style={{ background: 'var(--color-danger-bg)', color: 'var(--color-danger)' }}>
+              <div className="flex items-center gap-2 rounded-lg bg-[var(--color-danger-bg)] p-3 text-danger">
                 <FiAlertCircle className="w-5 h-5 flex-shrink-0" />
                 <p className="text-sm">{error}</p>
               </div>
@@ -152,7 +152,7 @@ export default function Login() {
         </div>
 
         {/* Footer */}
-        <p className="text-center text-xs mt-6" style={{ color: 'var(--foreground-muted)' }}>
+        <p className="mt-6 text-center text-xs text-muted">
           By signing in, you agree to our Terms of Service and Privacy Policy
         </p>
       </div>

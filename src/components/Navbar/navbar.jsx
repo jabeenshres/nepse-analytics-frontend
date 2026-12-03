@@ -4,7 +4,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { useTheme } from "@/app/lib/ThemeContext";
-import { featuresForSidebar } from "@/app/config/features";
+import { featuresForSidebar, SIDEBAR_SECTIONS } from "@/app/config/features";
 
 // Icon components
 const Icons = {
@@ -112,8 +112,10 @@ function Navbar({ role, username = "", features = [] }) {
 
   // Access comes from the backend (/me/), not from hardcoded role checks here.
   const allowedItems = featuresForSidebar(features);
-  const navItems = allowedItems.filter((item) => item.section === "main");
-  const adminItems = allowedItems.filter((item) => item.section === "admin");
+  const groups = SIDEBAR_SECTIONS.map((section) => ({
+    ...section,
+    items: allowedItems.filter((item) => item.section === section.key),
+  })).filter((section) => section.items.length > 0);
 
   const renderNavItem = (item) => {
     const IconComponent = Icons[item.icon] || Icons.Home;
@@ -142,6 +144,8 @@ function Navbar({ role, username = "", features = [] }) {
       {/* Mobile menu button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
+        aria-label={isOpen ? "Close navigation" : "Open navigation"}
+        aria-expanded={isOpen}
         className="md:hidden fixed top-4 left-4 z-50 p-2 rounded-lg"
         style={{ background: 'var(--sidebar-bg)', color: 'var(--sidebar-text)' }}
       >
@@ -179,32 +183,35 @@ function Navbar({ role, username = "", features = [] }) {
 
         {/* Navigation */}
         <nav className="flex flex-col h-[calc(100vh-4rem)] overflow-y-auto">
-          <div className="flex-1 px-3 py-4 space-y-1">
-            <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wider" style={{ color: "rgba(148, 163, 184, 0.7)" }}>
-              Navigation
-            </p>
-            
-            {navItems.map(renderNavItem)}
-
-            {/* Admin Section */}
-            {adminItems.length > 0 && (
-              <>
-                <div className="pt-4">
-                  <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wider" style={{ color: "rgba(148, 163, 184, 0.7)" }}>
-                    Admin
+          <div className="flex-1 px-3 py-3 space-y-2">
+            {groups.map((section, sectionIndex) => (
+              <div key={section.key} className={sectionIndex > 0 ? "pt-2" : ""}>
+                <p
+                  className="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider"
+                  style={{ color: "rgba(148, 163, 184, 0.7)" }}
+                >
+                  {section.label}
+                </p>
+                {section.hint && (
+                  <p
+                    className="px-3 pb-1 text-[10px] -mt-0.5"
+                    style={{ color: "rgba(148, 163, 184, 0.5)" }}
+                  >
+                    {section.hint}
                   </p>
+                )}
+                <div className="space-y-1">
+                  {section.items.map(renderNavItem)}
                 </div>
-                {adminItems.map(renderNavItem)}
-              </>
-            )}
+              </div>
+            ))}
           </div>
 
-          {/* Theme Toggle & Auth Section */}
+          {/* Account / settings */}
           <div className="p-3 border-t" style={{ borderColor: "rgba(148, 163, 184, 0.1)" }}>
-            {/* Theme Toggle */}
             <button
               onClick={toggleTheme}
-              className="flex items-center gap-3 px-3 py-2.5 rounded-lg w-full mb-3 transition-all duration-200"
+              className="flex items-center gap-3 px-3 py-2 rounded-lg w-full mb-1 transition-all duration-200"
               style={{ color: 'var(--sidebar-text)' }}
               onMouseEnter={(e) => e.currentTarget.style.background = 'var(--sidebar-hover)'}
               onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
@@ -223,23 +230,37 @@ function Navbar({ role, username = "", features = [] }) {
                 <span className="font-medium">Sign In</span>
               </Link>
             ) : (
-              <div className="space-y-2">
-                <div className="flex items-center gap-3 px-3 py-2">
-                  <div className="w-8 h-8 rounded-full bg-[var(--color-accent)] flex items-center justify-center text-white font-bold">
+              <div className="space-y-1">
+                <Link
+                  href="/Profile"
+                  onClick={() => setIsOpen(false)}
+                  className="flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-200"
+                  style={{ color: 'var(--sidebar-text)' }}
+                  onMouseEnter={(e) => e.currentTarget.style.background = 'var(--sidebar-hover)'}
+                  onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+                >
+                  <div className="w-8 h-8 rounded-full bg-[var(--color-accent)] flex items-center justify-center text-white font-bold shrink-0">
                     {(username || role).charAt(0).toUpperCase()}
                   </div>
-                  <div>
-                    <p className="text-sm font-medium" style={{ color: 'var(--sidebar-text)' }}>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium truncate" style={{ color: 'var(--sidebar-text)' }}>
                       {username || role.charAt(0).toUpperCase() + role.slice(1)}
                     </p>
                     <p className="text-xs capitalize" style={{ color: "rgba(148, 163, 184, 0.7)" }}>
                       {role}
                     </p>
                   </div>
-                </div>
+                  <span
+                    className="ml-auto text-[10px] uppercase tracking-wide"
+                    style={{ color: "rgba(148, 163, 184, 0.7)" }}
+                  >
+                    Profile
+                  </span>
+                </Link>
+
                 <button
                   onClick={handleLogout}
-                  className="flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 w-full"
+                  className="flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-200 w-full"
                   style={{ color: 'var(--color-danger)' }}
                   onMouseEnter={(e) => e.currentTarget.style.background = 'var(--color-danger-bg)'}
                   onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}

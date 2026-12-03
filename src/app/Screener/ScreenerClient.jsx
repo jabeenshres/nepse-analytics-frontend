@@ -1,7 +1,9 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { FiFilter, FiTrendingUp, FiTrendingDown, FiActivity, FiBarChart2, FiSearch, FiRefreshCw, FiLayers } from "react-icons/fi";
+import { FiFilter, FiTrendingUp, FiTrendingDown, FiActivity, FiBarChart2, FiSearch, FiRefreshCw } from "react-icons/fi";
+import PageHeader from "@/components/ui/PageHeader";
+import SecurityTypeFilter from "@/components/ui/SecurityTypeFilter";
 
 const STOCK_TYPES = [
   { value: "stock", label: "Stocks" },
@@ -69,40 +71,22 @@ export default function ScreenerClient({ screenerResults, initialType, initialMi
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold flex items-center gap-3">
-          <FiFilter className="w-7 h-7 text-[var(--color-accent)]" />
-          Stock Screener
-        </h1>
-        <p className="text-[var(--foreground-muted)]">
-          Filter {stockType === "all" ? "securities" : STOCK_TYPES.find(t => t.value === stockType)?.label.toLowerCase()} by technical criteria and find trading opportunities
-        </p>
-      </div>
+      <PageHeader
+        icon={FiFilter}
+        title="Stock Screener"
+        subtitle={`Filter ${
+          stockType === "all"
+            ? "securities"
+            : STOCK_TYPES.find((t) => t.value === stockType)?.label.toLowerCase()
+        } by technical criteria and find trading opportunities`}
+      />
 
-      {/* Stock Type Filter */}
-      <div className="card p-4">
-        <div className="flex flex-wrap items-center gap-4">
-          <div className="flex items-center gap-2">
-            <FiLayers className="text-[var(--foreground-muted)]" />
-            <span className="text-sm font-medium">Security Type:</span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {STOCK_TYPES.map((t) => (
-              <button
-                key={t.value}
-                onClick={() => handleStockTypeChange(t.value)}
-                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
-                  stockType === t.value
-                    ? "bg-[var(--color-accent)] text-white"
-                    : "bg-[var(--background-secondary)] text-[var(--foreground-secondary)] hover:bg-[var(--background-tertiary)] border border-[var(--border-color)]"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </div>
+      <div className="card-compact">
+        <SecurityTypeFilter
+          value={stockType}
+          onChange={handleStockTypeChange}
+          options={STOCK_TYPES}
+        />
       </div>
 
       {/* Screener Type Selection */}
@@ -114,7 +98,7 @@ export default function ScreenerClient({ screenerResults, initialType, initialMi
             <button
               key={screener.id}
               onClick={() => handleTypeChange(screener.id)}
-              className={`card p-4 text-left transition-all duration-200 ${
+              className={`card-compact text-left transition-colors duration-200 ${
                 isActive ? "border-[var(--color-accent)] bg-[var(--color-accent)]/10" : "hover:border-[var(--color-accent)]/50"
               }`}
             >
@@ -127,10 +111,10 @@ export default function ScreenerClient({ screenerResults, initialType, initialMi
       </div>
 
       {/* Price Filters */}
-      <div className="card p-4">
+      <div className="card-compact">
         <div className="flex flex-wrap items-end gap-4">
           <div className="flex-1 min-w-[150px]">
-            <label className="block text-sm text-[var(--foreground-muted)] mb-2">Min Price (Rs.)</label>
+            <label className="mb-2 block label-caps">Min Price (Rs.)</label>
             <input
               type="number"
               placeholder="0"
@@ -140,7 +124,7 @@ export default function ScreenerClient({ screenerResults, initialType, initialMi
             />
           </div>
           <div className="flex-1 min-w-[150px]">
-            <label className="block text-sm text-[var(--foreground-muted)] mb-2">Max Price (Rs.)</label>
+            <label className="mb-2 block label-caps">Max Price (Rs.)</label>
             <input
               type="number"
               placeholder="Any"
@@ -163,7 +147,7 @@ export default function ScreenerClient({ screenerResults, initialType, initialMi
       {/* Results Summary */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-semibold">
+          <h2 className="section-title">
             {screenerTypes.find((s) => s.id === type)?.label} {STOCK_TYPES.find(t => t.value === stockType)?.label}
           </h2>
           <p className="text-sm text-[var(--foreground-muted)]">
@@ -248,8 +232,8 @@ export default function ScreenerClient({ screenerResults, initialType, initialMi
       </div>
 
       {/* Legend */}
-      <div className="card p-4">
-        <h3 className="font-semibold mb-3">Understanding the Indicators</h3>
+      <div className="card-compact">
+        <h3 className="section-title mb-3">Understanding the Indicators</h3>
         <div className="grid md:grid-cols-3 gap-4 text-sm">
           <div>
             <h4 className="font-medium text-[var(--color-accent)]">RSI (Relative Strength Index)</h4>

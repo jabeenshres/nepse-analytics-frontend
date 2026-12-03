@@ -32,11 +32,11 @@ export function ThemeProvider({ children }) {
     setTheme((prev) => (prev === "light" ? "dark" : "light"));
   };
 
-  // Prevent flash of wrong theme
-  if (!mounted) {
-    return <>{children}</>;
-  }
-
+  /*
+   * Always render the provider. The inline script in layout.js applies the
+   * saved/system theme before paint; returning a bare fragment here made
+   * consumers fall back to the default context until the first effect ran.
+   */
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme }}>
       {children}

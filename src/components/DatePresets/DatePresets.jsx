@@ -1,6 +1,7 @@
 "use client";
 
 import { FiCalendar } from "react-icons/fi";
+import FilterChip from "@/components/ui/FilterChip";
 
 export const PRESET_OPTIONS = [
   { value: "latest_30", label: "Latest 30d" },
@@ -30,34 +31,20 @@ export default function DatePresets({
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         {PRESET_OPTIONS.map((option) => (
-          <button
+          <FilterChip
             key={option.value}
-            type="button"
             disabled={disabled}
+            active={preset === option.value && !showCustom}
             onClick={() => onSelectPreset(option.value)}
-            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors border ${
-              preset === option.value && !showCustom
-                ? "bg-[var(--color-accent)] text-white border-transparent"
-                : "bg-[var(--background-secondary)] text-[var(--foreground-secondary)] border-[var(--border-color)] hover:border-[var(--color-accent)]"
-            } disabled:opacity-50 disabled:cursor-not-allowed`}
           >
             {option.label}
-          </button>
+          </FilterChip>
         ))}
 
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={onToggleCustom}
-          className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors border flex items-center gap-1.5 ${
-            showCustom
-              ? "bg-[var(--color-accent)] text-white border-transparent"
-              : "bg-[var(--background-secondary)] text-[var(--foreground-secondary)] border-[var(--border-color)] hover:border-[var(--color-accent)]"
-          } disabled:opacity-50 disabled:cursor-not-allowed`}
-        >
-          <FiCalendar className="w-4 h-4" />
+        <FilterChip disabled={disabled} active={showCustom} onClick={onToggleCustom}>
+          <FiCalendar className="h-4 w-4" />
           Custom
-        </button>
+        </FilterChip>
 
         {trailing && (
           <div className="flex items-center gap-2 ml-auto">{trailing}</div>
@@ -69,7 +56,7 @@ export default function DatePresets({
           <div>
             <label
               htmlFor="bh-start-date"
-              className="block text-xs font-semibold uppercase tracking-wide text-[var(--foreground-secondary)] mb-1"
+              className="mb-1 block label-caps"
             >
               Start
             </label>
@@ -84,7 +71,7 @@ export default function DatePresets({
           <div>
             <label
               htmlFor="bh-end-date"
-              className="block text-xs font-semibold uppercase tracking-wide text-[var(--foreground-secondary)] mb-1"
+              className="mb-1 block label-caps"
             >
               End
             </label>
@@ -108,7 +95,7 @@ export default function DatePresets({
       )}
 
       {rangeLabel && (
-        <p className="text-xs text-[var(--foreground-muted)] number-mono">
+        <p className="number-mono text-xs text-muted">
           {rangeLabel}
         </p>
       )}

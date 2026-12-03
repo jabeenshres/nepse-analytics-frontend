@@ -1,6 +1,8 @@
 "use client";
 import React from "react";
 import dynamic from "next/dynamic";
+import { useTheme } from "@/app/lib/ThemeContext";
+import { chartTheme } from "@/app/lib/chartTheme";
 
 const Chart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
@@ -15,6 +17,9 @@ const Chart = dynamic(() => import("react-apexcharts"), { ssr: false });
  * @param {number} maxBrokers  How many brokers to plot.
  */
 const BrokerBarChart = ({ brokers = [], maxBrokers = 15 }) => {
+  const { theme } = useTheme();
+  const palette = chartTheme(theme);
+
   const rows = [...brokers]
     .sort((a, b) => Math.abs(b.net_qty) - Math.abs(a.net_qty))
     .slice(0, maxBrokers);
@@ -40,8 +45,9 @@ const BrokerBarChart = ({ brokers = [], maxBrokers = 15 }) => {
         speed: 500,
       },
       fontFamily: "inherit",
+      foreColor: palette.text,
     },
-    colors: ["#10b981", "#ef4444"],
+    colors: [palette.success, palette.danger],
     plotOptions: {
       bar: {
         horizontal: true,
@@ -63,30 +69,35 @@ const BrokerBarChart = ({ brokers = [], maxBrokers = 15 }) => {
       horizontalAlign: "left",
       fontSize: "13px",
       markers: { size: 5 },
+      labels: {
+        colors: palette.text,
+      },
     },
     xaxis: {
       categories: rows.map((b) => `Broker ${b.broker}`),
       labels: {
-        formatter: (value) => Math.abs(value) >= 1000
-          ? `${(Math.abs(value) / 1000).toFixed(1)}k`
-          : String(Math.abs(value)),
+        formatter: (value) =>
+          Math.abs(value) >= 1000
+            ? `${(Math.abs(value) / 1000).toFixed(1)}k`
+            : String(Math.abs(value)),
+        style: { colors: palette.text },
       },
       axisBorder: { show: false },
       axisTicks: { show: false },
     },
     yaxis: {
       labels: {
-        style: { fontSize: "12px" },
+        style: { fontSize: "12px", colors: palette.text },
       },
     },
     grid: {
-      borderColor: "rgba(148, 163, 184, 0.1)",
+      borderColor: palette.grid,
       strokeDashArray: 3,
       xaxis: { lines: { show: true } },
       yaxis: { lines: { show: false } },
     },
     tooltip: {
-      theme: "dark",
+      theme: theme === "dark" ? "dark" : "light",
       // `shared` and `intersect` are mutually exclusive in ApexCharts and it
       // throws if both end up true. This chart supplies a fully custom tooltip
       // body, so `shared` buys nothing here: `shared: false` with
@@ -94,32 +105,32 @@ const BrokerBarChart = ({ brokers = [], maxBrokers = 15 }) => {
       // config valid regardless of the library's default for `shared`.
       shared: false,
       intersect: true,
-      custom: ({ series, dataPointIndex, w }) => {
+      custom: ({ dataPointIndex }) => {
         const broker = rows[dataPointIndex];
         if (!broker) return "";
         return `
-          <div style="padding: 12px; background: #1e293b; border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 8px;">
-            <div style="margin-bottom: 8px; color: #f1f5f9; font-size: 13px; font-weight: 600;">
+          <div style="padding: 12px; background: ${palette.surfaceAlt}; border: 1px solid ${palette.border}; border-radius: 8px;">
+            <div style="margin-bottom: 8px; color: ${palette.strong}; font-size: 13px; font-weight: 600;">
               Broker ${broker.broker}
             </div>
             <div style="display: grid; gap: 4px; font-size: 13px;">
               <div style="display: flex; justify-content: space-between; gap: 16px;">
-                <span style="color: #94a3b8;">Bought:</span>
-                <span style="color: #10b981; font-family: monospace;">${broker.bought_qty?.toLocaleString("en-NP")}</span>
+                <span style="color: ${palette.text};">Bought:</span>
+                <span style="color: ${palette.success}; font-family: monospace;">${broker.bought_qty?.toLocaleString("en-NP")}</span>
               </div>
               <div style="display: flex; justify-content: space-between; gap: 16px;">
-                <span style="color: #94a3b8;">Sold:</span>
-                <span style="color: #ef4444; font-family: monospace;">${broker.sold_qty?.toLocaleString("en-NP")}</span>
+                <span style="color: ${palette.text};">Sold:</span>
+                <span style="color: ${palette.danger}; font-family: monospace;">${broker.sold_qty?.toLocaleString("en-NP")}</span>
               </div>
               <div style="display: flex; justify-content: space-between; gap: 16px;">
-                <span style="color: #94a3b8;">Net:</span>
-                <span style="color: ${broker.net_qty >= 0 ? "#10b981" : "#ef4444"}; font-family: monospace; font-weight: 600;">
+                <span style="color: ${palette.text};">Net:</span>
+                <span style="color: ${broker.net_qty >= 0 ? palette.success : palette.danger}; font-family: monospace; font-weight: 600;">
                   ${broker.net_qty?.toLocaleString("en-NP")}
                 </span>
               </div>
               <div style="display: flex; justify-content: space-between; gap: 16px;">
-                <span style="color: #94a3b8;">Share of activity:</span>
-                <span style="color: #f1f5f9; font-family: monospace;">${broker.share_pct}%</span>
+                <span style="color: ${palette.text};">Share of activity:</span>
+                <span style="color: ${palette.strong}; font-family: monospace;">${broker.share_pct}%</span>
               </div>
             </div>
           </div>
@@ -144,7 +155,7 @@ const BrokerBarChart = ({ brokers = [], maxBrokers = 15 }) => {
 
   if (rows.length === 0) {
     return (
-      <div className="flex items-center justify-center h-64 text-[var(--foreground-muted)]">
+      <div className="flex h-64 items-center justify-center text-muted">
         No broker activity to chart for this range.
       </div>
     );

@@ -2,6 +2,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { FiGlobe, FiTrendingUp, FiTrendingDown, FiActivity, FiBarChart2, FiArrowUp, FiArrowDown } from "react-icons/fi";
+import PageHeader from "@/components/ui/PageHeader";
+import Tabs from "@/components/ui/Tabs";
+import StatStrip from "@/components/StatStrip/StatStrip";
 
 export default function IndicesClient({ indicesList, selectedAnalysis, comparison, initialSelectedId }) {
   const router = useRouter();
@@ -39,20 +42,15 @@ export default function IndicesClient({ indicesList, selectedAnalysis, compariso
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold flex items-center gap-3">
-          <FiGlobe className="w-7 h-7 text-[var(--color-accent)]" />
-          NEPSE Indices
-        </h1>
-        <p className="text-[var(--foreground-muted)]">
-          Track all market indices and sector performance
-        </p>
-      </div>
+      <PageHeader
+        icon={FiGlobe}
+        title="NEPSE Indices"
+        subtitle="Track all market indices and sector performance"
+      />
 
       {/* Main Index Hero */}
       {mainIndex && (
-        <div className="card p-6 relative overflow-hidden">
+        <div className="card-pad relative overflow-hidden">
           <div
             className="absolute inset-0 opacity-10"
             style={{
@@ -65,7 +63,7 @@ export default function IndicesClient({ indicesList, selectedAnalysis, compariso
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <p className="text-sm text-[var(--foreground-muted)] mb-1">Main Index</p>
-                <h2 className="text-3xl font-bold">{mainIndex.index_name}</h2>
+                <h2 className="text-2xl font-semibold">{mainIndex.index_name}</h2>
                 <p className="text-sm text-[var(--foreground-muted)]">Last updated: {mainIndex.latest_date}</p>
               </div>
               <div className="text-right">
@@ -85,29 +83,14 @@ export default function IndicesClient({ indicesList, selectedAnalysis, compariso
         </div>
       )}
 
-      {/* Tabs */}
-      <div className="tab-group">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`tab-item flex items-center gap-2 ${activeTab === tab.id ? "active" : ""}`}
-            >
-              <Icon className="w-4 h-4" />
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
+      <Tabs items={tabs} active={activeTab} onChange={setActiveTab} />
 
       {/* Overview Tab */}
       {activeTab === "overview" && (
         <div className="space-y-6">
           {Object.entries(categorizedIndices).map(([category, indices]) => (
             <div key={category}>
-              <h3 className="text-lg font-semibold mb-4">{category}</h3>
+              <h3 className="section-title mb-4">{category}</h3>
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                 {indices.map((index) => (
                   <div
@@ -137,6 +120,7 @@ export default function IndicesClient({ indicesList, selectedAnalysis, compariso
       {/* Comparison Tab */}
       {activeTab === "comparison" && comparison && (
         <div className="card overflow-hidden">
+          <div className="overflow-x-auto">
           <table className="table-modern">
             <thead>
               <tr>
@@ -173,6 +157,7 @@ export default function IndicesClient({ indicesList, selectedAnalysis, compariso
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 
@@ -182,40 +167,51 @@ export default function IndicesClient({ indicesList, selectedAnalysis, compariso
           {selectedAnalysis ? (
             <div className="space-y-6">
               <div className="flex items-center justify-between">
-                <h3 className="text-xl font-bold">{selectedAnalysis.index_name}</h3>
+                <h3 className="text-lg font-semibold">{selectedAnalysis.index_name}</h3>
                 <button onClick={() => router.push("/Indices")} className="btn-secondary">
                   View All Indices
                 </button>
               </div>
 
-              <div className="grid md:grid-cols-4 gap-4">
-                <div className="stat-card">
-                  <div className="stat-label">Current Close</div>
-                  <div className="stat-value number-mono">{formatPrice(selectedAnalysis.current?.close)}</div>
-                  <div className={`stat-change ${selectedAnalysis.current?.daily_change_percent >= 0 ? "price-up" : "price-down"}`}>
-                    {selectedAnalysis.current?.daily_change_percent >= 0 ? <FiTrendingUp /> : <FiTrendingDown />}
-                    {selectedAnalysis.current?.daily_change_percent?.toFixed(2)}%
-                  </div>
-                </div>
-                <div className="stat-card">
-                  <div className="stat-label">Period Return</div>
-                  <div className={`stat-value ${selectedAnalysis.statistics?.period_return_percent >= 0 ? "price-up" : "price-down"}`}>
-                    {selectedAnalysis.statistics?.period_return_percent >= 0 ? "+" : ""}{selectedAnalysis.statistics?.period_return_percent?.toFixed(2)}%
-                  </div>
-                </div>
-                <div className="stat-card">
-                  <div className="stat-label">Avg Daily Volume</div>
-                  <div className="stat-value number-mono">{formatLargeNumber(selectedAnalysis.volume_analysis?.avg_daily_volume)}</div>
-                </div>
-                <div className="stat-card">
-                  <div className="stat-label">Total Turnover</div>
-                  <div className="stat-value number-mono">{formatLargeNumber(selectedAnalysis.volume_analysis?.total_turnover)}</div>
-                </div>
-              </div>
+              <StatStrip
+                items={[
+                  {
+                    label: "Current Close",
+                    value: formatPrice(selectedAnalysis.current?.close),
+                    sub: `${selectedAnalysis.current?.daily_change_percent?.toFixed(2)}%`,
+                    tone:
+                      selectedAnalysis.current?.daily_change_percent >= 0
+                        ? "up"
+                        : "down",
+                  },
+                  {
+                    label: "Period Return",
+                    value: `${
+                      selectedAnalysis.statistics?.period_return_percent >= 0 ? "+" : ""
+                    }${selectedAnalysis.statistics?.period_return_percent?.toFixed(2)}%`,
+                    tone:
+                      selectedAnalysis.statistics?.period_return_percent >= 0
+                        ? "up"
+                        : "down",
+                  },
+                  {
+                    label: "Avg Daily Volume",
+                    value: formatLargeNumber(
+                      selectedAnalysis.volume_analysis?.avg_daily_volume
+                    ),
+                  },
+                  {
+                    label: "Total Turnover",
+                    value: formatLargeNumber(
+                      selectedAnalysis.volume_analysis?.total_turnover
+                    ),
+                  },
+                ]}
+              />
 
               <div className="grid md:grid-cols-2 gap-6">
-                <div className="card p-6">
-                  <h4 className="font-semibold mb-4">Price Statistics</h4>
+                <div className="card-pad">
+                  <h4 className="section-title mb-4">Price Statistics</h4>
                   <div className="space-y-3">
                     <div className="flex justify-between">
                       <span className="text-[var(--foreground-muted)]">Average Close</span>
@@ -240,8 +236,8 @@ export default function IndicesClient({ indicesList, selectedAnalysis, compariso
                   </div>
                 </div>
 
-                <div className="card p-6">
-                  <h4 className="font-semibold mb-4">Market Sentiment</h4>
+                <div className="card-pad">
+                  <h4 className="section-title mb-4">Market Sentiment</h4>
                   <div className="space-y-3">
                     <div className="flex justify-between">
                       <span className="text-[var(--foreground-muted)]">Positive Days</span>
@@ -269,8 +265,8 @@ export default function IndicesClient({ indicesList, selectedAnalysis, compariso
                 </div>
               </div>
 
-              <div className="card p-6">
-                <h4 className="font-semibold mb-4">52 Week Position</h4>
+              <div className="card-pad">
+                <h4 className="section-title mb-4">52 Week Position</h4>
                 <div className="flex justify-between items-center mb-2">
                   <span className="text-sm">Low: {formatPrice(selectedAnalysis.fifty_two_weeks?.low)}</span>
                   <span className="text-sm">High: {formatPrice(selectedAnalysis.fifty_two_weeks?.high)}</span>

@@ -1,14 +1,19 @@
 "use client";
 import React from "react";
 import dynamic from "next/dynamic";
+import { useTheme } from "@/app/lib/ThemeContext";
+import { chartTheme } from "@/app/lib/chartTheme";
 
 const Chart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
 const CandlestickChart = ({ data }) => {
+  const { theme } = useTheme();
+  const palette = chartTheme(theme);
+
   const options = {
     chart: {
       type: "candlestick",
-      toolbar: { 
+      toolbar: {
         show: true,
         tools: {
           download: true,
@@ -19,21 +24,22 @@ const CandlestickChart = ({ data }) => {
           pan: true,
           reset: true,
         },
-        autoSelected: 'zoom'
+        autoSelected: "zoom",
       },
-      background: 'transparent',
+      background: "transparent",
       animations: {
         enabled: true,
         speed: 500,
       },
+      foreColor: palette.text,
     },
     title: {
       text: "Price Chart",
       align: "left",
       style: {
-        fontSize: "18px",
+        fontSize: "16px",
         fontWeight: "600",
-        color: "#f1f5f9",
+        color: palette.strong,
       },
     },
     xaxis: {
@@ -41,16 +47,16 @@ const CandlestickChart = ({ data }) => {
       labels: {
         format: "dd MMM",
         style: {
-          colors: "#94a3b8",
+          colors: palette.text,
           fontSize: "12px",
         },
         datetimeUTC: false,
       },
       axisBorder: {
-        color: "rgba(148, 163, 184, 0.2)",
+        color: palette.border,
       },
       axisTicks: {
-        color: "rgba(148, 163, 184, 0.2)",
+        color: palette.border,
       },
     },
     yaxis: {
@@ -59,7 +65,7 @@ const CandlestickChart = ({ data }) => {
       },
       labels: {
         style: {
-          colors: "#94a3b8",
+          colors: palette.text,
           fontSize: "12px",
         },
         formatter: (value) => {
@@ -68,14 +74,14 @@ const CandlestickChart = ({ data }) => {
       },
     },
     grid: {
-      borderColor: "rgba(148, 163, 184, 0.1)",
+      borderColor: palette.grid,
       strokeDashArray: 3,
     },
     plotOptions: {
       candlestick: {
         colors: {
-          upward: "#10b981",
-          downward: "#ef4444",
+          upward: palette.success,
+          downward: palette.danger,
         },
         wick: {
           useFillColor: true,
@@ -83,35 +89,35 @@ const CandlestickChart = ({ data }) => {
       },
     },
     tooltip: {
-      theme: "dark",
-      custom: function({ seriesIndex, dataPointIndex, w }) {
+      theme: theme === "dark" ? "dark" : "light",
+      custom: function ({ seriesIndex, dataPointIndex, w }) {
         const o = w.globals.seriesCandleO[seriesIndex][dataPointIndex];
         const h = w.globals.seriesCandleH[seriesIndex][dataPointIndex];
         const l = w.globals.seriesCandleL[seriesIndex][dataPointIndex];
         const c = w.globals.seriesCandleC[seriesIndex][dataPointIndex];
         const date = new Date(w.globals.seriesX[seriesIndex][dataPointIndex]);
-        
+
         return `
-          <div style="padding: 12px; background: #1e293b; border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 8px;">
-            <div style="margin-bottom: 8px; color: #94a3b8; font-size: 12px;">
-              ${date.toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}
+          <div style="padding: 12px; background: ${palette.surfaceAlt}; border: 1px solid ${palette.border}; border-radius: 8px;">
+            <div style="margin-bottom: 8px; color: ${palette.text}; font-size: 12px;">
+              ${date.toLocaleDateString("en-US", { weekday: "short", year: "numeric", month: "short", day: "numeric" })}
             </div>
             <div style="display: grid; gap: 4px; font-size: 13px;">
               <div style="display: flex; justify-content: space-between; gap: 16px;">
-                <span style="color: #94a3b8;">Open:</span>
-                <span style="color: #f1f5f9; font-family: monospace;">Rs. ${o?.toFixed(2)}</span>
+                <span style="color: ${palette.text};">Open:</span>
+                <span style="color: ${palette.strong}; font-family: monospace;">Rs. ${o?.toFixed(2)}</span>
               </div>
               <div style="display: flex; justify-content: space-between; gap: 16px;">
-                <span style="color: #94a3b8;">High:</span>
-                <span style="color: #10b981; font-family: monospace;">Rs. ${h?.toFixed(2)}</span>
+                <span style="color: ${palette.text};">High:</span>
+                <span style="color: ${palette.success}; font-family: monospace;">Rs. ${h?.toFixed(2)}</span>
               </div>
               <div style="display: flex; justify-content: space-between; gap: 16px;">
-                <span style="color: #94a3b8;">Low:</span>
-                <span style="color: #ef4444; font-family: monospace;">Rs. ${l?.toFixed(2)}</span>
+                <span style="color: ${palette.text};">Low:</span>
+                <span style="color: ${palette.danger}; font-family: monospace;">Rs. ${l?.toFixed(2)}</span>
               </div>
               <div style="display: flex; justify-content: space-between; gap: 16px;">
-                <span style="color: #94a3b8;">Close:</span>
-                <span style="color: ${c >= o ? '#10b981' : '#ef4444'}; font-family: monospace; font-weight: 600;">Rs. ${c?.toFixed(2)}</span>
+                <span style="color: ${palette.text};">Close:</span>
+                <span style="color: ${c >= o ? palette.success : palette.danger}; font-family: monospace; font-weight: 600;">Rs. ${c?.toFixed(2)}</span>
               </div>
             </div>
           </div>

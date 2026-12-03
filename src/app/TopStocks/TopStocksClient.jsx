@@ -1,7 +1,10 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { FiZap, FiTarget, FiTrendingUp, FiActivity, FiSearch, FiArrowRight, FiAlertCircle, FiX, FiFilter, FiCalendar } from "react-icons/fi";
+import { FiZap, FiTarget, FiTrendingUp, FiActivity, FiSearch, FiArrowRight, FiAlertCircle, FiX, FiCalendar } from "react-icons/fi";
+import PageHeader from "@/components/ui/PageHeader";
+import Tabs from "@/components/ui/Tabs";
+import SecurityTypeFilter from "@/components/ui/SecurityTypeFilter";
 
 const STOCK_TYPES = [
   { value: "stock", label: "Stocks", color: "var(--color-accent)" },
@@ -57,12 +60,6 @@ export default function TopStocksClient({ topStocks, breakoutWatchlist, accumula
     }
   };
 
-  const clearSearch = () => {
-    setSearchSymbol("");
-    const query = buildQueryString({ symbol: "" });
-    router.push(`/TopStocks?${query}`);
-  };
-
   const handleStockTypeChange = (newType) => {
     setStockType(newType);
     const query = buildQueryString({ stockType: newType });
@@ -112,25 +109,24 @@ export default function TopStocksClient({ topStocks, breakoutWatchlist, accumula
     const stock = singleStock.stock;
     return (
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <button onClick={clearSearch} className="btn-secondary flex items-center gap-2">
-            <FiX className="w-4 h-4" />
-            Back to List
-          </button>
-        </div>
+        <PageHeader
+          backHref="/TopStocks"
+          backLabel="Back to list"
+          title={stock.symbol}
+          subtitle={stock.security_name}
+          actions={
+            <>
+              <span className={getAlertBadge(stock.alert_level)}>
+                {stock.alert_level?.replace(/_/g, " ")}
+              </span>
+              <span className="number-mono text-sm font-semibold">
+                Score {stock.combined_score}
+              </span>
+            </>
+          }
+        />
 
-        <div className="card p-6">
-          <div className="flex items-start justify-between mb-6">
-            <div>
-              <h1 className="text-3xl font-bold mb-1">{stock.symbol}</h1>
-              <p className="text-[var(--foreground-muted)]">{stock.security_name}</p>
-            </div>
-            <div className="text-right">
-              <span className={getAlertBadge(stock.alert_level)}>{stock.alert_level?.replace(/_/g, " ")}</span>
-              <p className="text-2xl font-bold mt-2 number-mono">Score: {stock.combined_score}</p>
-            </div>
-          </div>
-
+        <div className="card-pad">
           <div className="grid md:grid-cols-4 gap-4 mb-6">
             <div className="stat-card">
               <div className="stat-label">Current Price</div>
@@ -151,23 +147,23 @@ export default function TopStocksClient({ topStocks, breakoutWatchlist, accumula
           </div>
 
           <div className="grid md:grid-cols-3 gap-4 mb-6">
-            <div className="card p-4">
+            <div className="card-compact">
               <h4 className="font-semibold mb-2 text-[var(--color-success)]">Accumulation Score</h4>
-              <div className="text-3xl font-bold">{stock.score_breakdown?.accumulation || 0}</div>
+              <div className="text-2xl font-bold number-mono">{stock.score_breakdown?.accumulation || 0}</div>
               <div className="progress-bar mt-2">
                 <div className="progress-fill bg-[var(--color-success)]" style={{ width: `${(stock.score_breakdown?.accumulation / 35) * 100}%` }} />
               </div>
             </div>
-            <div className="card p-4">
+            <div className="card-compact">
               <h4 className="font-semibold mb-2 text-[var(--color-accent)]">Breakout Readiness</h4>
-              <div className="text-3xl font-bold">{stock.score_breakdown?.breakout_readiness || 0}</div>
+              <div className="text-2xl font-bold number-mono">{stock.score_breakdown?.breakout_readiness || 0}</div>
               <div className="progress-bar mt-2">
                 <div className="progress-fill" style={{ width: `${(stock.score_breakdown?.breakout_readiness / 35) * 100}%` }} />
               </div>
             </div>
-            <div className="card p-4">
+            <div className="card-compact">
               <h4 className="font-semibold mb-2 text-[var(--color-warning)]">Momentum</h4>
-              <div className="text-3xl font-bold">{stock.score_breakdown?.momentum || 0}</div>
+              <div className="text-2xl font-bold number-mono">{stock.score_breakdown?.momentum || 0}</div>
               <div className="progress-bar mt-2">
                 <div className="progress-fill bg-[var(--color-warning)]" style={{ width: `${(stock.score_breakdown?.momentum / 30) * 100}%` }} />
               </div>
@@ -227,15 +223,15 @@ export default function TopStocksClient({ topStocks, breakoutWatchlist, accumula
             <div>
               <h4 className="font-semibold mb-3">Key Levels</h4>
               <div className="grid grid-cols-3 gap-4">
-                <div className="card p-4">
+                <div className="card-compact">
                   <div className="text-sm text-[var(--foreground-muted)]">Support</div>
                   <div className="text-lg font-bold number-mono price-up">Rs. {formatPrice(stock.key_metrics.support)}</div>
                 </div>
-                <div className="card p-4">
+                <div className="card-compact">
                   <div className="text-sm text-[var(--foreground-muted)]">SMA 20</div>
                   <div className="text-lg font-bold number-mono">Rs. {formatPrice(stock.key_metrics.sma_20)}</div>
                 </div>
-                <div className="card p-4">
+                <div className="card-compact">
                   <div className="text-sm text-[var(--foreground-muted)]">Resistance</div>
                   <div className="text-lg font-bold number-mono price-down">Rs. {formatPrice(stock.key_metrics.resistance)}</div>
                 </div>
@@ -248,131 +244,84 @@ export default function TopStocksClient({ topStocks, breakoutWatchlist, accumula
   }
 
   return (
-    <div className="space-y-4">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold flex items-center gap-2">
-          <FiZap className="w-6 h-6 text-[var(--color-warning)]" />
-          Top Stocks to Watch
-        </h1>
-        <p className="text-sm text-[var(--foreground-muted)]">
-          Unusual activity and potential breakout patterns
-          {analysisDate && (
-            <span className="ml-2 text-[var(--color-accent)]">
-              • {new Date(analysisDate).toLocaleDateString("en-US", {
-                year: "numeric",
-                month: "short",
-                day: "numeric",
-              })}
-            </span>
-          )}
-        </p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        icon={FiZap}
+        title="Top Stocks to Watch"
+        subtitle={
+          <>
+            Unusual activity and potential breakout patterns
+            {analysisDate && (
+              <span className="ml-2 text-accent">
+                •{" "}
+                {new Date(analysisDate).toLocaleDateString("en-US", {
+                  year: "numeric",
+                  month: "short",
+                  day: "numeric",
+                })}
+              </span>
+            )}
+          </>
+        }
+      />
 
       {/* Compact filters: search first, then date + security type */}
-      <div className="card p-3 space-y-2">
-        {/* Row 1: symbol search */}
+      <div className="card-compact space-y-3">
         <div className="flex items-center gap-2">
           <div className="relative flex-1">
-            <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--foreground-muted)]" />
+            <FiSearch className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
             <input
               type="text"
               placeholder="Search symbol (e.g. NABIL)"
-              className="input-field pl-9 py-1.5 text-sm uppercase"
+              className="input-field pl-9 text-sm uppercase"
               value={searchSymbol}
               onChange={(e) => setSearchSymbol(e.target.value.toUpperCase())}
               onKeyPress={(e) => e.key === "Enter" && handleSearch()}
             />
           </div>
-          <button
-            onClick={handleSearch}
-            className="btn-primary px-3 py-1.5 text-sm"
-          >
+          <button onClick={handleSearch} className="btn-primary">
             Analyze
           </button>
         </div>
 
-        {/* Row 2: date + security type */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5">
-            <FiCalendar className="w-4 h-4 text-[var(--foreground-muted)]" />
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2">
+            <FiCalendar className="h-4 w-4 text-muted" />
             <input
               type="date"
               value={analysisDate}
               onChange={handleDateChange}
               max={new Date().toISOString().split("T")[0]}
-              className="input-field py-1.5 text-sm w-40"
+              className="input-field w-40 text-sm"
               aria-label="Analysis date"
             />
             {analysisDate && (
               <button
                 onClick={clearDate}
-                className="btn-secondary px-2 py-1.5 text-xs flex items-center gap-1"
+                className="btn-secondary btn-sm"
                 title="Clear date filter"
               >
-                <FiX className="w-3.5 h-3.5" />
+                <FiX className="h-3.5 w-3.5" />
                 Latest
               </button>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <FiFilter className="w-4 h-4 text-[var(--foreground-muted)]" />
-            {STOCK_TYPES.map((type) => (
-              <button
-                key={type.value}
-                onClick={() => handleStockTypeChange(type.value)}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                  stockType === type.value
-                    ? "text-white"
-                    : "text-[var(--foreground-secondary)] hover:bg-[var(--background-tertiary)]"
-                }`}
-                style={{
-                  backgroundColor:
-                    stockType === type.value
-                      ? type.color
-                      : "var(--background-secondary)",
-                  border: `1px solid ${
-                    stockType === type.value
-                      ? type.color
-                      : "var(--border-color)"
-                  }`,
-                }}
-              >
-                {type.label}
-              </button>
-            ))}
-          </div>
+          <SecurityTypeFilter
+            value={stockType}
+            onChange={handleStockTypeChange}
+            options={STOCK_TYPES}
+          />
         </div>
 
-        <p className="text-[11px] text-[var(--foreground-muted)]">
+        <p className="text-xs text-muted">
           {analysisDate
             ? "Historical analysis based on data up to the selected date"
             : "Viewing the latest analysis"}
         </p>
       </div>
 
-      {/* Tabs */}
-      <div className="tab-group overflow-x-auto">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`tab-item flex items-center gap-2 ${activeTab === tab.id ? "active" : ""}`}
-            >
-              <Icon className="w-4 h-4" />
-              {tab.label}
-              {tab.count > 0 && (
-                <span className="ml-1 px-2 py-0.5 rounded-full bg-[var(--background-tertiary)] text-xs">
-                  {tab.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+      <Tabs items={tabs} active={activeTab} onChange={setActiveTab} />
 
       {/* Content */}
       {activeTab === "top" && (

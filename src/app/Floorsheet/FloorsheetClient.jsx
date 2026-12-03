@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
-  FiAlertTriangle,
   FiBarChart2,
   FiInfo,
   FiLink,
@@ -13,6 +12,8 @@ import SymbolCombobox from "@/components/SymbolPicker/SymbolCombobox";
 import DatePresets from "@/components/DatePresets/DatePresets";
 import Pagination from "@/components/Pagination/pagination";
 import StatStrip from "@/components/StatStrip/StatStrip";
+import PageHeader from "@/components/ui/PageHeader";
+import ErrorBanner from "@/components/ui/ErrorBanner";
 
 const RECENT_KEY = "nepse.floorsheet.recent";
 
@@ -200,38 +201,26 @@ export default function FloorsheetClient({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-start justify-between flex-wrap gap-4">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <FiBarChart2 className="w-6 h-6" />
-            Floorsheet
-          </h1>
-          <p className="text-sm text-[var(--foreground-muted)]">
-            Day-wise NEPSE transactions for a stock
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={copyLink}
-            className="btn-secondary flex items-center gap-2 text-sm"
-          >
-            <FiLink className="w-4 h-4" />
-            {copied ? "Copied" : "Copy link"}
-          </button>
-          <button
-            type="button"
-            onClick={resetAll}
-            className="btn-secondary flex items-center gap-2 text-sm"
-          >
-            <FiRefreshCw className="w-4 h-4" />
-            Reset
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        icon={FiBarChart2}
+        title="Floorsheet"
+        subtitle="Day-wise NEPSE transactions for a stock"
+        actions={
+          <>
+            <button type="button" onClick={copyLink} className="btn-secondary">
+              <FiLink className="w-4 h-4" />
+              {copied ? "Copied" : "Copy link"}
+            </button>
+            <button type="button" onClick={resetAll} className="btn-secondary">
+              <FiRefreshCw className="w-4 h-4" />
+              Reset
+            </button>
+          </>
+        }
+      />
 
       {/* Controls */}
-      <div className="card p-4 space-y-4">
+      <div className="card-compact space-y-4">
         <div className="flex flex-wrap gap-3 items-center">
           <SymbolCombobox
             symbols={symbols}
@@ -315,32 +304,15 @@ export default function FloorsheetClient({
       )}
 
       {error && (
-        <div
-          className="card p-4 flex items-start gap-3"
-          style={{
-            borderColor: "var(--color-danger)",
-            background: "var(--color-danger-bg)",
-          }}
-        >
-          <FiAlertTriangle
-            className="w-5 h-5 mt-0.5 shrink-0"
-            style={{ color: "var(--color-danger)" }}
-          />
-          <div>
-            <p className="font-semibold" style={{ color: "var(--color-danger)" }}>
-              Could not load floorsheet data
-            </p>
-            <p className="text-sm text-[var(--foreground-secondary)]">{error}</p>
-          </div>
-        </div>
+        <ErrorBanner title="Could not load floorsheet data" message={error} />
       )}
 
       {data?.message && (
-        <div className="card p-6 flex items-start gap-3">
-          <FiInfo className="w-5 h-5 mt-0.5 shrink-0 text-[var(--foreground-secondary)]" />
+        <div className="card-pad flex items-start gap-3">
+          <FiInfo className="mt-0.5 h-5 w-5 shrink-0 text-secondary" />
           <div>
             <p className="font-semibold">{data.symbol}</p>
-            <p className="text-sm text-[var(--foreground-secondary)]">{data.message}</p>
+            <p className="text-sm text-secondary">{data.message}</p>
           </div>
         </div>
       )}
@@ -386,8 +358,8 @@ export default function FloorsheetClient({
           )}
 
           <div className="card p-0 overflow-hidden">
-            <div className="px-6 pt-6 pb-4 flex items-center justify-between flex-wrap gap-2">
-              <h2 className="text-lg font-semibold">Transactions</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-4 pt-5">
+              <h2 className="section-title">Transactions</h2>
               <span className="text-sm text-[var(--foreground-secondary)]">
                 Showing {startRow}–{endRow} of {formatNumber(data.count)}
               </span>
@@ -436,7 +408,7 @@ export default function FloorsheetClient({
             </div>
 
             {data.transactions.length === 0 && (
-              <p className="px-6 py-8 text-center text-[var(--foreground-muted)]">
+              <p className="px-6 py-8 text-center text-muted">
                 No transactions matched this range.
               </p>
             )}

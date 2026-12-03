@@ -32,7 +32,7 @@ export default function Pagination({ currentPage, totalPages }) {
   if (totalPages <= 1) return null;
 
   return (
-    <div className="flex items-center justify-center gap-2 mt-6">
+    <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
       {/* First Page */}
       <button
         onClick={() => handlePageChange(1)}
@@ -67,7 +67,7 @@ export default function Pagination({ currentPage, totalPages }) {
           <button
             key={page}
             onClick={() => handlePageChange(page)}
-            className={`min-w-[40px] h-10 rounded-lg font-medium transition-colors ${
+            className={`h-9 min-w-9 rounded-lg px-2 text-sm font-medium transition-colors ${
               page === currentPage
                 ? "bg-[var(--color-accent)] text-white"
                 : "text-[var(--foreground-secondary)] hover:bg-[var(--background-tertiary)] hover:text-[var(--foreground)]"
@@ -107,7 +107,7 @@ export default function Pagination({ currentPage, totalPages }) {
       </button>
 
       {/* Page Info */}
-      <span className="ml-4 text-sm text-[var(--foreground-muted)]">
+      <span className="ml-2 text-sm text-muted sm:ml-4">
         Page {currentPage} of {totalPages}
       </span>
     </div>

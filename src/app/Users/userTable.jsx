@@ -1,46 +1,59 @@
+import { FiUsers } from "react-icons/fi";
+import PageHeader from "@/components/ui/PageHeader";
+import EmptyState from "@/components/ui/EmptyState";
 import RoleCheckBox from "@/components/RoleCheckBox/roleCheckBox";
-export default function UserTable({ datas,username }) {
-  return (
-    <div className="container mx-auto p-4 rounded-lg">
-      {/* Search and Gainer Controls */}
-      <div className="flex justify-between items-center mb-4 w-full bg-gray-100 h-16 text-2xl rounded-lg shadow-xl">
-        <h1 className="text-2xl font-bold ml-10">User List</h1>
-      </div>
 
-      {/* Table */}
-      <div className="overflow-auto relative bg-white p-4 shadow-md">
-        <table className="min-w-full shadow-xl rounded-lg">
-          <thead className="bg-gray-200">
-            <tr>
-              <th className="px-4 py-2 border border-gray-300 text-left">Id</th>
-              <th className="px-4 py-2 border border-gray-300 text-left">
-                User Name
-              </th>
-              <th className="px-4 py-2 border border-gray-300 text-left">
-                Email
-              </th>
-              <th className="px-4 py-2 border border-gray-300 text-left">
-                Role
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {datas.map((user) => (
-              <tr key={user.id} className={`border-b font-mono text-black cursor-pointer ${username===user.username?"bg-gray-500":"bg-gray-300"}`}>
-                <td className={`px-4 py-2`}>{user.id}</td>
-                <td className="px-4 py-2 ">
-                  {user.username}
-                </td>
-                <td className="px-4 py-2">
-                  {user.email}
-                </td>
-                <td className="px-4 py-2">
-                 <RoleCheckBox id={user.id} role={user.role}/>
-                </td>
+export default function UserTable({ datas = [], username }) {
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        icon={FiUsers}
+        title="User List"
+        subtitle="Review accounts and manage manager access."
+      />
+
+      <div className="card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="table-modern">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Username</th>
+                <th>Email</th>
+                <th>Role</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {datas.map((user) => {
+                const isCurrent = username === user.username;
+                return (
+                  <tr key={user.id} className={isCurrent ? "bg-[var(--color-accent)]/10" : ""}>
+                    <td className="number-mono text-muted">{user.id}</td>
+                    <td className="font-semibold">
+                      {user.username}
+                      {isCurrent && (
+                        <span className="ml-2 text-[11px] font-semibold uppercase tracking-wide text-accent">
+                          You
+                        </span>
+                      )}
+                    </td>
+                    <td className="text-secondary">{user.email}</td>
+                    <td>
+                      <RoleCheckBox id={user.id} role={user.role} />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {datas.length === 0 && (
+          <EmptyState
+            icon={FiUsers}
+            title="No users found"
+            description="Accounts will appear here once they are created."
+          />
+        )}
       </div>
     </div>
   );

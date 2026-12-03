@@ -22,9 +22,5 @@ export default async function Sharelist() {
     }
   }
 
-  return (
-    <div>
-      <UserTable datas={data} username={me?.username || token?.username} />
-    </div>
-  );
+  return <UserTable datas={data} username={me?.username || token?.username} />;
 }
